@@ -143,7 +143,7 @@ namespace BeatLeader.Components {
             _sensitivityVectorControls = InstantiateOnSceneRoot<VectorControlsContentView>();
             _sensitivityMenuButton = Instantiate<NavigationButton>(transform);
             _sensitivityVectorControls.ManualInit(null!);
-            _sensitivityMenuButton.Setup(this, _sensitivityVectorControls, "Sensitivity");
+            _sensitivityMenuButton.Setup(this, _sensitivityVectorControls, "灵敏度");
 
             _sensitivityVectorControls.Min = 1;
             _sensitivityVectorControls.Max = 10;

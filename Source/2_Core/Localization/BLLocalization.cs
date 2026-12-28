@@ -67,21 +67,21 @@ namespace BeatLeader {
 
         public static string GetLanguageName(BLLanguage language) {
             return language switch {
-                BLLanguage.GameDefault => "Game Default",
-                BLLanguage.English => "English",
-                BLLanguage.Japanese => "Japanese",
-                BLLanguage.Russian => "Russian",
-                BLLanguage.Chinese => "Chinese",
-                BLLanguage.Korean => "Korean",
-                BLLanguage.French => "French",
-                BLLanguage.German => "German",
-                BLLanguage.Spanish => "Spanish",
-                BLLanguage.Norwegian => "Norwegian",
-                BLLanguage.Polish => "Polish",
-                BLLanguage.Swedish => "Swedish",
-                BLLanguage.Italian => "Italian",
-                BLLanguage.MinecraftEnchantment => "Minecraft Enchantment",
-                _ => "Unknown"
+                BLLanguage.GameDefault => "跟随游戏",
+                BLLanguage.English => "英语",
+                BLLanguage.Japanese => "日语",
+                BLLanguage.Russian => "俄语",
+                BLLanguage.Chinese => "简体中文",
+                BLLanguage.Korean => "韩语",
+                BLLanguage.French => "法语",
+                BLLanguage.German => "德语",
+                BLLanguage.Spanish => "西班牙语",
+                BLLanguage.Norwegian => "挪威语",
+                BLLanguage.Polish => "波兰语",
+                BLLanguage.Swedish => "瑞典语",
+                BLLanguage.Italian => "意大利语",
+                BLLanguage.MinecraftEnchantment => "Minecraft 附魔字体",
+                _ => "未知"
             };
         }
 

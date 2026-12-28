@@ -20,8 +20,8 @@ namespace BeatLeader.Components {
 
         #region Events
 
-        private const string FailMessage = "<color=#FF8888>Oops!\n<size=60%>Something went wrong";
-        private const string LoadingMessage = "Loading...";
+        private const string FailMessage = "<color=#FF8888>哎呀！\n<size=60%>出了点问题";
+        private const string LoadingMessage = "加载中...";
 
         private void OnScoreStatsRequestStateChanged(API.RequestState state, ScoreStats result, string failReason) {
             Text = state switch {

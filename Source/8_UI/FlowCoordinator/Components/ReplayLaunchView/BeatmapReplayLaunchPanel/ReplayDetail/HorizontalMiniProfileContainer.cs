@@ -23,9 +23,9 @@ namespace BeatLeader.Components {
 
         #region Text
 
-        private const string LoadingMessage = "Loading...";
-        private const string FailedMessage = "Player with such id doesn't exists";
-        private const string NotSelectedMessage = "Unknown player";
+        private const string LoadingMessage = "加载中...";
+        private const string FailedMessage = "找不到该 ID 的玩家";
+        private const string NotSelectedMessage = "未知玩家";
 
         [UIValue("loading-text"), UsedImplicitly]
         private string LoadingText {

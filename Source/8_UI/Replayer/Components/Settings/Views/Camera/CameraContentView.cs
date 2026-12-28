@@ -86,7 +86,7 @@ namespace BeatLeader.Components {
         protected override void OnInstantiate() {
             _paramsMenuButton = Instantiate<NavigationButton>(transform);
             _paramsMenuButton.OnClick += HandleParamsButtonClicked;
-            _paramsMenuButton.Text = "View params";
+            _paramsMenuButton.Text = "视角参数";
         }
 
         #endregion

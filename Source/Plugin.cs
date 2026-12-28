@@ -19,7 +19,7 @@ namespace BeatLeader {
         internal const string ResourcesPath = "BeatLeader._9_Resources";
         internal const string PluginId = "BeatLeader";
         internal const string HarmonyId = "BeatLeader";
-        internal const string FancyName = "BeatLeader";
+        internal const string FancyName = "BeatLeader 排行榜";
 
         internal static Version Version { get; private set; }
 

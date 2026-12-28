@@ -5,7 +5,7 @@
 			<vertical child-control-height="false" child-expand-height="false" child-align="MiddleCenter">
 
 				<horizontal spacing="2">
-					<text text="Speed" font-align="Left"/>
+					<text text="速度" font-align="Left"/>
 					<text text="~speed-multiplier-text" font-align="Right" rich-text="true"/>
 				</horizontal>
 

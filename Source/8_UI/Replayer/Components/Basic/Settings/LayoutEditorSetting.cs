@@ -62,7 +62,7 @@ namespace BeatLeader.Components {
         }
 
         private void HandlePartialDisplayStateChanged(bool state) {
-            _text.text = state ? "<color=\"red\">Partial Display Mode enabled</color>" : "Edit Layout";
+            _text.text = state ? "<color=\"red\">已启用部分显示模式</color>" : "编辑布局";
             _button.gameObject.SetActive(!state);
         }
 

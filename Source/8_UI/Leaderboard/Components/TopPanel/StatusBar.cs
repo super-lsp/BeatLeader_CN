@@ -39,10 +39,10 @@ namespace BeatLeader.Components {
         private void OnVoteRequestStateChanged(API.RequestState state, VoteStatus result, string failReason) {
             switch (state) {
                 case API.RequestState.Finished:
-                    ShowGoodNews("Your vote has been accepted!");
+                    ShowGoodNews("投票已被接受！");
                     break;
                 case API.RequestState.Failed:
-                    ShowBadNews($"Vote failed! {failReason}");
+                    ShowBadNews($"投票失败！{failReason}");
                     break;
             }
         }
@@ -50,7 +50,7 @@ namespace BeatLeader.Components {
         private void OnProfileRequestStateChanged(API.RequestState state, User result, string failReason) {
             switch (state) {
                 case API.RequestState.Failed:
-                    ShowBadNews($"Profile update failed! {failReason}");
+                    ShowBadNews($"个人资料更新失败！{failReason}");
                     break;
             }
         }
@@ -58,10 +58,10 @@ namespace BeatLeader.Components {
         private void OnUploadRequestStateChanged(API.RequestState state, Score result, string failReason) {
             switch (state) {
                 case API.RequestState.Finished:
-                    ShowGoodNews("Score uploaded!");
+                    ShowGoodNews("成绩已上传！");
                     break;
                 case API.RequestState.Failed:
-                    ShowBadNews($"Score upload failed! {failReason}");
+                    ShowBadNews($"成绩上传失败！{failReason}");
                     break;
             }
         }

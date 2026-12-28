@@ -1,7 +1,7 @@
 ﻿<horizontal pref-height="56">
   <text id="empty-text" font-size="4.2" align="Center"
         word-wrapping="true" size-delta-y="20"
-        text="The monkey left you on your own!"/>
+        text="猴子把你一个人留在这儿了！"/>
   <custom-list id="list" show-scrollbar="true" pref-height="56"
                visible-cells="~visible-cells" stick-scrolling="true"/>
 </horizontal>

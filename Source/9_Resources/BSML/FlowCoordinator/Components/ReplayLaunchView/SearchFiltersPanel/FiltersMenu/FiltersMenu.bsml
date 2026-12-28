@@ -3,7 +3,7 @@
           child-align="MiddleCenter"
           spacing="2">
   <vertical vertical-fit="PreferredSize" pref-height="21">
-    <toggle-setting text="Filter By Beatmap" value="beatmap-filter"
+    <toggle-setting text="按谱面筛选" value="beatmap-filter"
                     bind-value="true" apply-on-change="true" pref-width="-1"/>
     <macro.as-host host="beatmap-selector">
       <macro.reparent transform="ui-component"/>
@@ -11,7 +11,7 @@
   </vertical>
   <vertical vertical-fit="PreferredSize" horizontal-fit="Unconstrained" pref-height="12">
     <toggle-setting interactable="~beatmap-characteristic-interactable"
-                    text="Filter By Characteristic" value="beatmap-characteristic"
+                    text="按谱面特征筛选" value="beatmap-characteristic"
                     bind-value="true" apply-on-change="true" pref-width="-1"/>
     <macro.as-host host="beatmap-characteristic-panel">
       <macro.reparent transform="ui-component"/>
@@ -19,7 +19,7 @@
   </vertical>
   <vertical vertical-fit="PreferredSize" horizontal-fit="Unconstrained" pref-height="12">
     <toggle-setting interactable="~beatmap-difficulty-interactable"
-                    text="Filter By Difficulty" value="beatmap-difficulty"
+                    text="按难度筛选" value="beatmap-difficulty"
                     bind-value="true" apply-on-change="true" pref-width="-1"/>
     <macro.as-host host="beatmap-difficulty-panel">
       <macro.reparent transform="ui-component"/>

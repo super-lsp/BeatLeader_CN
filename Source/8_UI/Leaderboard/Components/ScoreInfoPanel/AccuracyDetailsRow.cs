@@ -27,7 +27,12 @@ namespace BeatLeader.Components {
         #region SetValues
 
         public void SetValues(Type type, float leftValue, float rightValue) {
-            Label = type.ToString();
+            Label = type switch {
+                Type.TD => "时间依赖",
+                Type.Pre => "切前",
+                Type.Post => "切后",
+                _ => type.ToString()
+            };
             LeftValue = Format(type, leftValue);
             RightValue = Format(type, rightValue);
         }

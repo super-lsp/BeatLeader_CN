@@ -16,12 +16,12 @@
         
         <vertical id="loading-container" spacing="2" vertical-fit="PreferredSize">
             <loading-indicator preserve-aspect="true" pref-height="8" pref-width="8"/>
-            <text text="Loading..."/>
+            <text text="加载中..."/>
         </vertical>
         
         <vertical id="finished-container" spacing="2">
             <text id="finished-text" text="" align="Center"/>
-            <button id="play-button" text="Play" on-click="play-button-click"/>
+            <button id="play-button" text="游玩" on-click="play-button-click"/>
         </vertical>
     </vertical>
 </horizontal>

@@ -16,22 +16,22 @@
                   vertical-fit="PreferredSize">
           <loading-indicator/>
         </vertical>
-        <button text="Cancel" on-click="cancel-replays-deletion"/>
+        <button text="取消" on-click="cancel-replays-deletion"/>
       </vertical>
       <!-- FINISH CONTAINER -->
       <vertical id="deletion-modal-finish-container">
-        <button text="Ok" horizontal-fit="Unconstrained"
+        <button text="确定" horizontal-fit="Unconstrained"
                 click-event="close-deletion-modal"/>
       </vertical>
       <!-- BUTTONS CONTAINER -->
       <horizontal id="deletion-modal-buttons-container" spacing="6">
         <primary-button id="deletion-modal-delete-button"
-                        on-click="delete-replays" text="Yes"
+                        on-click="delete-replays" text="是"
                         horizontal-fit="Unconstrained"/>
         <primary-button id="deletion-modal-delete-button-blue"
-                        on-click="delete-replays" text="Yes"
+                        on-click="delete-replays" text="是"
                         horizontal-fit="Unconstrained"/>
-        <button text="No" horizontal-fit="Unconstrained"
+        <button text="否" horizontal-fit="Unconstrained"
                 click-event="close-deletion-modal"/>
       </horizontal>
     </vertical>
@@ -40,33 +40,33 @@
     <macro.reparent transform="ui-component"/>
   </macro.as-host>
   <vertical id="replay-saving-settings" pref-height="34" horizontal-fit="Unconstrained">
-    <text text="Replay Saving Settings" align="Center" font-size="3.5" color="grey"/>
+    <text text="回放保存设置" align="Center" font-size="3.5" color="grey"/>
     <horizontal id="save-replays-container" pref-height="6">
-      <toggle-setting text="Save Replays" value="save-replays"
+      <toggle-setting text="保存回放" value="save-replays"
                       bind-value="true" apply-on-change="true" pref-width="-1"/>
     </horizontal>
     <vertical id="toggles-container" vertical-fit="PreferredSize" pref-height="25"
               horizontal-fit="Unconstrained" pad-left="1" pad-right="1" >
       <horizontal pref-height="8">
-        <toggle-setting text="Save On Fail" value="save-after-fail"
+        <toggle-setting text="失败时保存" value="save-after-fail"
                         bind-value="true" apply-on-change="true" pref-width="-1"/>
       </horizontal>
       <horizontal pref-height="8">
-        <toggle-setting text="Save On Exit" value="save-after-exit"
+        <toggle-setting text="退出时保存" value="save-after-exit"
                         bind-value="true" apply-on-change="true" pref-width="-1"/>
       </horizontal>
       <horizontal pref-height="8">
-          <toggle-setting text="Save Practice" value="save-practice"
+          <toggle-setting text="保存练习" value="save-practice"
                           bind-value="true" apply-on-change="true" pref-width="-1"/>
       </horizontal>
       <horizontal pref-height="8">
-        <toggle-setting text="Keep Latest Only" value="override-old"
+        <toggle-setting text="仅保留最新" value="override-old"
                         bind-value="true" apply-on-change="true" pref-width="-1"/>
       </horizontal>
     </vertical>
   </vertical>
   <horizontal pref-height="6">
-    <button id="delete-all-button" text="Delete All Replays" horizontal-fit="Unconstrained"
+    <button id="delete-all-button" text="删除全部回放" horizontal-fit="Unconstrained"
             on-click="open-deletion-modal" font-color="red"/>
   </horizontal>
 </vertical>

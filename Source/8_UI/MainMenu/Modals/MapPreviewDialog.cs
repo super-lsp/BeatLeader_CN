@@ -148,7 +148,7 @@ namespace BeatLeader.UI.MainMenu {
             
             MapName = Context.song.name;
             SongAuthor = Context.song.author;
-            Mapper = $"Mapped by {Context.song.mapper}";
+            Mapper = $"谱师：{Context.song.mapper}";
             Description = Context.description;
             TrendingValue = Context.trendingValue;
             
@@ -245,7 +245,7 @@ namespace BeatLeader.UI.MainMenu {
             }
 
             // If we get here, something went wrong
-            _finishedText.text = "Download failed!";
+            _finishedText.text = "下载失败！";
             _loadingContainer.SetActive(false);
             _finishedContainer.SetActive(true);
             _playButton.interactable = true;

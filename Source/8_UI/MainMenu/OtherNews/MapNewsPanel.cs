@@ -21,7 +21,7 @@ namespace BeatLeader.UI.MainMenu {
 
         protected override void OnInitialize() {
             base.OnInitialize();
-            header.Setup("Trending Maps");
+            header.Setup("热门谱面");
             TrendingMapsRequest.SendRequest();
             TrendingMapsRequest.AddStateListener(OnRequestStateChanged);
         }
@@ -47,7 +47,7 @@ namespace BeatLeader.UI.MainMenu {
                 case API.RequestState.Failed:
                     _loadingIndicator.SetActive(false);
                     _emptyText.gameObject.SetActive(true);
-                    _emptyText.text = "<color=#ff8888>Failed to load";
+                    _emptyText.text = "<color=#ff8888>加载失败";
                     DisposeList();
                     break;
                 case API.RequestState.Finished: {
@@ -58,7 +58,7 @@ namespace BeatLeader.UI.MainMenu {
                         PresentList(result.data);
                     } else {
                         _emptyText.gameObject.SetActive(true);
-                        _emptyText.text = "There is no trending maps";
+                        _emptyText.text = "暂无热门谱面";
                         DisposeList();
                     }
 
@@ -87,7 +87,7 @@ namespace BeatLeader.UI.MainMenu {
         }
 
         private void SetupFeaturePreview(FeaturedPreviewPanel panel, TrendingMapData item) {
-            panel.Setup(item.song.coverImage, item.song.name, item.song.mapper, "Play", ButtonAction, BackgroundAction);
+            panel.Setup(item.song.coverImage, item.song.name, item.song.mapper, "游玩", ButtonAction, BackgroundAction);
             return;
 
             void ButtonAction() {

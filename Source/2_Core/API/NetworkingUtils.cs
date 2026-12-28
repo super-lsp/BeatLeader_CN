@@ -52,7 +52,7 @@ namespace BeatLeader.API {
                 yield return authHelper.EnsureLoggedIn();
 
                 if (!authHelper.IsLoggedIn) {
-                    requestHandler.OnRequestFailed($"Auth failed ({authHelper.FailReason})");
+                    requestHandler.OnRequestFailed($"认证失败（{authHelper.FailReason}）");
                     continue; //retry
                 }
 
@@ -67,7 +67,7 @@ namespace BeatLeader.API {
                 var bodyContent = request.downloadHandler?.text;
 
                 if (request.isNetworkError) {
-                    requestHandler.OnRequestFailed($"Network error: {request.error} {request.downloadHandler?.text}");
+                    requestHandler.OnRequestFailed($"网络错误：{request.error} {request.downloadHandler?.text}");
                     continue; //retry
                 }
 
@@ -86,7 +86,7 @@ namespace BeatLeader.API {
                     break; //no retry
                 } catch (Exception e) {
                     Plugin.Log.Debug($"Response[{request.GetHashCode()}] Exception: {e}");
-                    requestHandler.OnRequestFailed($"Internal error: {e.Message}");
+                    requestHandler.OnRequestFailed($"内部错误：{e.Message}");
                     break; //no retry
                 }
             }
@@ -111,23 +111,23 @@ namespace BeatLeader.API {
         private static void GetRequestFailReason(long responseCode, [CanBeNull] string defaultReason, out string failReason, out bool shouldRetry) {
             switch (responseCode) {
                 case BLConstants.MaintenanceStatus: {
-                    failReason = "Maintenance";
+                    failReason = "服务器维护中";
                     shouldRetry = false;
                     break;
                 }
                 case BLConstants.OutdatedModStatus: {
-                    failReason = "Mod update required";
+                    failReason = "需要更新模组";
                     shouldRetry = false;
                     break;
                 }
                 case BLConstants.Unauthorized: {
                     Authentication.ResetLogin();
-                    failReason = "Auth failed";
+                    failReason = "认证失败";
                     shouldRetry = true;
                     break;
                 }
                 default: {
-                    failReason = defaultReason ?? $"Http error: {responseCode}";
+                    failReason = defaultReason ?? $"HTTP 错误：{responseCode}";
                     shouldRetry = responseCode is < 400 or >= 500;
                     break;
                 }

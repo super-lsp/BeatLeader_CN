@@ -1,10 +1,10 @@
 ﻿{
   "$schema": "https://raw.githubusercontent.com/bsmg/BSIPA-MetadataFileSchema/master/Schema.json",
   "id": "BeatLeader",
-  "name": "BeatLeader",
-  "author": "",
+  "name": "BeatLeader 排行榜",
+  "author": "BeatLeader（汉化：super-lsp）",
   "version": "0.9.33",
-  "description": "beatleader.com | In-game leaderboards for custom and OST maps | Score replays | Clans, events, playlists and much more",
+  "description": "为 BeatLeader 排行榜、回放查看器及谱面管理器提供完整简体中文界面与中文字体支持。",
   "gameVersion": "1.40.2",
   "dependsOn": {
     "SongCore": "^3.15.2",

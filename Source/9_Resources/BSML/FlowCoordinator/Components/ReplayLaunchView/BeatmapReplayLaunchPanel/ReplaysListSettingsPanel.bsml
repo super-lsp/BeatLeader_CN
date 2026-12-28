@@ -6,25 +6,25 @@
     <vertical pref-width="60" pref-height="20" pad="2" spacing="2"
               child-control-height="false" child-align="MiddleCenter">
       <vertical pref-height="14" vertical-fit="PreferredSize" horizontal-fit="Unconstrained">
-        <dropdown-list-setting text="Sort By" value="sorter" choices="sorters" 
+        <dropdown-list-setting text="排序方式" value="sorter" choices="sorters" 
                                bind-value="true" apply-on-change="true"/>
         <horizontal pref-height="6">
           <tab-selector id="tab-selector" tab-tag="sort-order-tab" select-cell="select-order"
                         child-expand-width="true" child-control-width="true"/>
         </horizontal>
         <horizontal active="false">
-          <tab tab-name="Ascending" tags="sort-order-tab"/>
-          <tab tab-name="Descending" tags="sort-order-tab"/>
+          <tab tab-name="升序" tags="sort-order-tab"/>
+          <tab tab-name="降序" tags="sort-order-tab"/>
         </horizontal>
       </vertical>
       <!--<horizontal pref-height="8">
         <toggle-setting interactable="~show-corrupted-interactable" 
-                        text="Show Corrupted Replays" value="show-corrupted"
+                        text="显示损坏的回放" value="show-corrupted"
                         bind-value="true" apply-on-change="true" pref-width="-1"/>
       </horizontal>-->
     </vertical>
   </modal>
-  <text text="List controls" align="Left" font-size="3"/>
+  <text text="列表操作" align="Left" font-size="3"/>
   <horizontal child-control-width="false" spacing="1" vertical-fit="Unconstrained"
               child-expand-width="false" child-align="MiddleRight">
     <clickable-image src="#BL_SettingsIcon" preserve-aspect="true"

@@ -7,7 +7,7 @@
     <!--    PAGE 1    -->
     <horizontal active="~page-0-active" pref-height="~page-height">
         <vertical spacing="1">
-            <text text="&lt;u&gt;Is this map suitable for rank?" font-size="4" font-color="#AAAAAA" align="Center"/>
+            <text text="&lt;u&gt;这张谱面适合排位吗？" font-size="4" font-color="#AAAAAA" align="Center"/>
 
             <macro.as-host host="rankability-selector">
                 <macro.reparent transform="ui-component"/>
@@ -18,7 +18,7 @@
     <!--    PAGE 2    -->
     <horizontal active="~page-1-active" pref-height="~page-height">
         <vertical spacing="1">
-            <text text="&lt;u&gt;Difficulty and category (optional)" font-size="4" font-color="#999999" align="Center"/>
+            <text text="&lt;u&gt;难度与类别（可选）" font-size="4" font-color="#999999" align="Center"/>
 
             <macro.as-host host="stars-selector">
                 <macro.reparent transform="ui-component"/>
@@ -35,7 +35,7 @@
         <vertical pref-width="~arrow-width">
             <button pref-width="~arrow-width" active="~has-prev-page" text="~l-arrow" on-click="prev-on-click"/>
         </vertical>
-        <button pref-width="16" interactable="~can-submit" text="Submit" on-click="submit-on-click"/>
+        <button pref-width="16" interactable="~can-submit" text="提交" on-click="submit-on-click"/>
         <vertical pref-width="~arrow-width">
             <button pref-width="~arrow-width" active="~has-next-page" text="~r-arrow" on-click="next-on-click"/>
         </vertical>

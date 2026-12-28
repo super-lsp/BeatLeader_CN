@@ -62,7 +62,7 @@ namespace BeatLeader.Components {
 
             _navigationButton.OnClick += HandleNavigationButtonClicked;
             _navigationButton.Flow = NavigationButton.FlowDirection.Backward;
-            _navigationButton.Text = "Back";
+            _navigationButton.Text = "返回";
             _navigationButton.Color = Color.red;
         }
 

@@ -122,7 +122,7 @@ namespace BeatLeader.UI.MainMenu {
 
             offClickCloses = true;
             _mapDownloaded = map != null;
-            _finishedText.text = _mapDownloaded ? "Download has finished" : "Download has failed!";
+            _finishedText.text = _mapDownloaded ? "下载已完成" : "下载失败！";
             _loadingContainer.SetActive(false);
             _finishedContainer.SetActive(true);
 

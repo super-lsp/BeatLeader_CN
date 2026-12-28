@@ -79,7 +79,7 @@ namespace BeatLeader.Components {
         private static string GetTimeSetString(Score score) {
             var absoluteTimeString = $"<size=100%><color={Neutral}>{FormatUtils.GetDateTimeString(score.timeSet)}</color></size>";
             var relativeTimeString = $"<size=80%><color={Neutral}>   ({FormatUtils.GetRelativeTimeString(score.timeSet, false)})</color></size>";
-            var headsetString = $"<size=100%><color={Neutral}>{score.headsetName ?? "Unknown HMD"}</color></size>";
+            var headsetString = $"<size=100%><color={Neutral}>{score.headsetName ?? "未知头显"}</color></size>";
             
             var sb = new StringBuilder(200);
             
@@ -118,7 +118,7 @@ namespace BeatLeader.Components {
                 sb.AppendLine($"<color={Faded}><bll>ls-modifiers</bll>: <color={Neutral}>{score.modifiers}");
             }
 
-            if (score.fullCombo) sb.Append($"<color={Good}>Full Combo</color>    ");
+            if (score.fullCombo) sb.Append($"<color={Good}>全连</color>    ");
             if (score.missedNotes > 0) sb.Append($"<color={Faded}><bll>ls-misses</bll>: <color={Bad}>{score.missedNotes}</color>    ");
             if (score.badCuts > 0) sb.Append($"<color={Faded}><bll>ls-bad-cuts</bll>: <color={Bad}>{score.badCuts}</color>    ");
             if (score.bombCuts > 0) sb.Append($"<color={Faded}><bll>ls-bomb-cuts</bll>: <color={Bad}>{score.bombCuts}</color>    ");

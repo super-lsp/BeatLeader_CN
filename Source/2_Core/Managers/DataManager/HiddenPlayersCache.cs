@@ -62,7 +62,7 @@ namespace BeatLeader.DataManager {
             return new Player() {
                 id = player.id,
                 rank = 0,
-                name = "~hidden player~",
+                name = "~隐藏玩家~",
                 country = "not set",
                 countryRank = 0,
                 pp = 0f,

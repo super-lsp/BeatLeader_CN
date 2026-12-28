@@ -1,0 +1,1904 @@
+diff --git a/Source/0_Harmony/UIPatches/LocalizationPatches.cs b/Source/0_Harmony/UIPatches/LocalizationPatches.cs
+index 3bf1840..03c74e7 100644
+--- a/Source/0_Harmony/UIPatches/LocalizationPatches.cs
++++ b/Source/0_Harmony/UIPatches/LocalizationPatches.cs
+@@ -15,11 +15,29 @@ namespace BeatLeader {
+     [HarmonyPatch(typeof(TMP_Text), "PopulateTextBackingArray", typeof(string))]
+     public static class PreProcessTextPatch {
+         [UsedImplicitly]
+-        private static void Prefix(ref string sourceText) {
++        private static void Prefix(TMP_Text __instance, ref string sourceText) {
+             if (sourceText == null) return;
+             while (true) {
+                 if (!ProcessLocalizationTag(ref sourceText)) break;
+             }
++            ApplyChineseFontFallback(__instance, ref sourceText);
++        }
++
++        private static void ApplyChineseFontFallback(TMP_Text textComponent, ref string sourceText) {
++            if (textComponent == null || !textComponent.richText || string.IsNullOrEmpty(sourceText)) return;
++            var fontAsset = BLLocalization.GetLanguageFont();
++            if (fontAsset == null || !ContainsCjk(sourceText)) return;
++            var openTag = $"<font={fontAsset.name}>";
++            if (sourceText.StartsWith(openTag, System.StringComparison.Ordinal)) return;
++            sourceText = $"{openTag}{sourceText}</font>";
++        }
++
++        private static bool ContainsCjk(string text) {
++            for (var i = 0; i < text.Length; i++) {
++                var c = text[i];
++                if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x3000 && c <= 0x303F) || (c >= 0xFF00 && c <= 0xFFEF)) return true;
++            }
++            return false;
+         }
+ 
+         private static bool ProcessLocalizationTag(ref string sourceText) {
+diff --git a/Source/2_Core/API/Authentication.cs b/Source/2_Core/API/Authentication.cs
+index f1ac683..3ee3e88 100644
+--- a/Source/2_Core/API/Authentication.cs
++++ b/Source/2_Core/API/Authentication.cs
+@@ -84,7 +84,7 @@ namespace BeatLeader.API {
+         private static IEnumerator DoLogin(Action onSuccess, Action<string> onFail) {
+             if (!TryGetPlatformProvider(Platform, out var provider)) {
+                 Plugin.Log.Debug("Login failed! Unknown platform");
+-                onFail("Unknown platform");
++                onFail("未知平台");
+                 yield break;
+             }
+             
+@@ -94,7 +94,7 @@ namespace BeatLeader.API {
+             var authToken = ticketTask.Result;
+             if (authToken == null) {
+                 Plugin.Log.Debug("Login failed! No auth token");
+-                onFail("No auth token");
++                onFail("无法获取认证令牌");
+                 yield break;
+             }
+ 
+@@ -115,11 +115,11 @@ namespace BeatLeader.API {
+                     break;
+                 case BLConstants.MaintenanceStatus:
+                     Plugin.Log.Debug("Login failed! Maintenance");
+-                    onFail("Maintenance");
++                    onFail("服务器维护中");
+                     break;
+                 default:
+                     Plugin.Log.Debug($"Login failed! status: {request.responseCode} error: {request.error}");
+-                    onFail($"NetworkError: {request.responseCode}");
++                    onFail($"网络错误：{request.responseCode}");
+                     break;
+             }
+         }
+diff --git a/Source/2_Core/API/NetworkingUtils.cs b/Source/2_Core/API/NetworkingUtils.cs
+index e19d5bc..e45aed7 100644
+--- a/Source/2_Core/API/NetworkingUtils.cs
++++ b/Source/2_Core/API/NetworkingUtils.cs
+@@ -52,7 +52,7 @@ namespace BeatLeader.API {
+                 yield return authHelper.EnsureLoggedIn();
+ 
+                 if (!authHelper.IsLoggedIn) {
+-                    requestHandler.OnRequestFailed($"Auth failed ({authHelper.FailReason})");
++                    requestHandler.OnRequestFailed($"认证失败（{authHelper.FailReason}）");
+                     continue; //retry
+                 }
+ 
+@@ -67,7 +67,7 @@ namespace BeatLeader.API {
+                 var bodyContent = request.downloadHandler?.text;
+ 
+                 if (request.isNetworkError) {
+-                    requestHandler.OnRequestFailed($"Network error: {request.error} {request.downloadHandler?.text}");
++                    requestHandler.OnRequestFailed($"网络错误：{request.error} {request.downloadHandler?.text}");
+                     continue; //retry
+                 }
+ 
+@@ -86,7 +86,7 @@ namespace BeatLeader.API {
+                     break; //no retry
+                 } catch (Exception e) {
+                     Plugin.Log.Debug($"Response[{request.GetHashCode()}] Exception: {e}");
+-                    requestHandler.OnRequestFailed($"Internal error: {e.Message}");
++                    requestHandler.OnRequestFailed($"内部错误：{e.Message}");
+                     break; //no retry
+                 }
+             }
+@@ -111,23 +111,23 @@ namespace BeatLeader.API {
+         private static void GetRequestFailReason(long responseCode, [CanBeNull] string defaultReason, out string failReason, out bool shouldRetry) {
+             switch (responseCode) {
+                 case BLConstants.MaintenanceStatus: {
+-                    failReason = "Maintenance";
++                    failReason = "服务器维护中";
+                     shouldRetry = false;
+                     break;
+                 }
+                 case BLConstants.OutdatedModStatus: {
+-                    failReason = "Mod update required";
++                    failReason = "需要更新模组";
+                     shouldRetry = false;
+                     break;
+                 }
+                 case BLConstants.Unauthorized: {
+                     Authentication.ResetLogin();
+-                    failReason = "Auth failed";
++                    failReason = "认证失败";
+                     shouldRetry = true;
+                     break;
+                 }
+                 default: {
+-                    failReason = defaultReason ?? $"Http error: {responseCode}";
++                    failReason = defaultReason ?? $"HTTP 错误：{responseCode}";
+                     shouldRetry = responseCode is < 400 or >= 500;
+                     break;
+                 }
+diff --git a/Source/2_Core/Localization/BLLocalization.cs b/Source/2_Core/Localization/BLLocalization.cs
+index 44365d2..6d988dd 100644
+--- a/Source/2_Core/Localization/BLLocalization.cs
++++ b/Source/2_Core/Localization/BLLocalization.cs
+@@ -67,21 +67,21 @@ namespace BeatLeader {
+ 
+         public static string GetLanguageName(BLLanguage language) {
+             return language switch {
+-                BLLanguage.GameDefault => "Game Default",
+-                BLLanguage.English => "English",
+-                BLLanguage.Japanese => "Japanese",
+-                BLLanguage.Russian => "Russian",
+-                BLLanguage.Chinese => "Chinese",
+-                BLLanguage.Korean => "Korean",
+-                BLLanguage.French => "French",
+-                BLLanguage.German => "German",
+-                BLLanguage.Spanish => "Spanish",
+-                BLLanguage.Norwegian => "Norwegian",
+-                BLLanguage.Polish => "Polish",
+-                BLLanguage.Swedish => "Swedish",
+-                BLLanguage.Italian => "Italian",
+-                BLLanguage.MinecraftEnchantment => "Minecraft Enchantment",
+-                _ => "Unknown"
++                BLLanguage.GameDefault => "跟随游戏",
++                BLLanguage.English => "英语",
++                BLLanguage.Japanese => "日语",
++                BLLanguage.Russian => "俄语",
++                BLLanguage.Chinese => "简体中文",
++                BLLanguage.Korean => "韩语",
++                BLLanguage.French => "法语",
++                BLLanguage.German => "德语",
++                BLLanguage.Spanish => "西班牙语",
++                BLLanguage.Norwegian => "挪威语",
++                BLLanguage.Polish => "波兰语",
++                BLLanguage.Swedish => "瑞典语",
++                BLLanguage.Italian => "意大利语",
++                BLLanguage.MinecraftEnchantment => "Minecraft 附魔字体",
++                _ => "未知"
+             };
+         }
+ 
+diff --git a/Source/2_Core/Managers/DataManager/HiddenPlayersCache.cs b/Source/2_Core/Managers/DataManager/HiddenPlayersCache.cs
+index 5f45c53..b898b01 100644
+--- a/Source/2_Core/Managers/DataManager/HiddenPlayersCache.cs
++++ b/Source/2_Core/Managers/DataManager/HiddenPlayersCache.cs
+@@ -62,7 +62,7 @@ namespace BeatLeader.DataManager {
+             return new Player() {
+                 id = player.id,
+                 rank = 0,
+-                name = "~hidden player~",
++                name = "~隐藏玩家~",
+                 country = "not set",
+                 countryRank = 0,
+                 pp = 0f,
+diff --git a/Source/2_Core/Managers/DataManager/OculusMigrationManager.cs b/Source/2_Core/Managers/DataManager/OculusMigrationManager.cs
+index 986bd3e..08a8cbf 100644
+--- a/Source/2_Core/Managers/DataManager/OculusMigrationManager.cs
++++ b/Source/2_Core/Managers/DataManager/OculusMigrationManager.cs
+@@ -75,7 +75,7 @@ namespace BeatLeader.DataManager {
+ 
+             var authToken = ticketTask.Result;
+             if (authToken == null) {
+-                LeaderboardEvents.ShowStatusMessage("User authentication failed!", LeaderboardEvents.StatusMessageType.Bad);
++                LeaderboardEvents.ShowStatusMessage("用户认证失败！", LeaderboardEvents.StatusMessageType.Bad);
+                 yield break; // auth failed
+             }
+ 
+diff --git a/Source/2_Core/Models/ScoresContext.cs b/Source/2_Core/Models/ScoresContext.cs
+index 2c10945..fae715d 100644
+--- a/Source/2_Core/Models/ScoresContext.cs
++++ b/Source/2_Core/Models/ScoresContext.cs
+@@ -15,8 +15,8 @@ namespace BeatLeader.Models {
+         public static ScoresContext General = new ScoresContext {
+             Id = 0,
+             Icon = BundleLoader.GeneralContextIcon,
+-            Name = "General",
+-            Description = "General",
++            Name = "通用",
++            Description = "通用排行榜",
+             Key = "modifiers"
+         };
+         public static List<ScoresContext> AllContexts = new List<ScoresContext> { General };
+diff --git a/Source/7_Utils/Interop/BetterSongListInterop.cs b/Source/7_Utils/Interop/BetterSongListInterop.cs
+index 8ce92c6..6dd1d26 100644
+--- a/Source/7_Utils/Interop/BetterSongListInterop.cs
++++ b/Source/7_Utils/Interop/BetterSongListInterop.cs
+@@ -22,14 +22,14 @@ namespace BeatLeader.Interop {
+         private static void Init() {
+             var helper = new BslHelper(bslAssembly);
+ 
+-            helper.AddSort("BL Stars", StarsSortGetter, StarsSortLegend);
+-            helper.AddSort("BL Tech Rating", TechSortGetter, TechSortLegend);
+-            helper.AddSort("BL Acc Rating", AccSortGetter, AccSortLegend);
+-            helper.AddSort("BL Pass Rating", PassSortGetter, PassSortLegend);
+-
+-            helper.AddFilter("BL Nominated", NominatedFilterGetter);
+-            helper.AddFilter("BL Qualified", QualifiedFilterGetter);
+-            helper.AddFilter("BL Ranked", RankedFilterGetter);
++            helper.AddSort("BLStars", "BL 星数", StarsSortGetter, StarsSortLegend);
++            helper.AddSort("BLTechRating", "BL 技术分", TechSortGetter, TechSortLegend);
++            helper.AddSort("BLAccRating", "BL 准确度分", AccSortGetter, AccSortLegend);
++            helper.AddSort("BLPassRating", "BL 通过分", PassSortGetter, PassSortLegend);
++
++            helper.AddFilter("BLNominated", "BL 提名", NominatedFilterGetter);
++            helper.AddFilter("BLQualified", "BL 合格", QualifiedFilterGetter);
++            helper.AddFilter("BLRanked", "BL 已排位", RankedFilterGetter);
+         }
+ 
+         #endregion
+@@ -86,9 +86,9 @@ namespace BeatLeader.Interop {
+                 _registerFilterMethodInfo = tmp;
+             }
+ 
+-            public void AddSort(string displayName, Func<BeatmapLevel, float?> getter, Func<BeatmapLevel[], IEnumerable<KeyValuePair<string, int>>> legendBuilder) {
++            public void AddSort(string typeName, string displayName, Func<BeatmapLevel, float?> getter, Func<BeatmapLevel[], IEnumerable<KeyValuePair<string, int>>> legendBuilder) {
+                 var type = _moduleBuilder.CreateSorterType(
+-                    $"{displayName.Replace(' ', '_')}Sort",
++                    $"{typeName}Sort",
+                     _sorterPrimitiveInterface, _sorterWithLegendInterface, _transformerPluginInterface,
+                     displayName, getter.Method, legendBuilder.Method
+                 );
+@@ -96,9 +96,9 @@ namespace BeatLeader.Interop {
+                 _registerSorterMethodInfo.Invoke(null, new[] { instance });
+             }
+ 
+-            public void AddFilter(string displayName, Func<BeatmapLevel, bool> getter) {
++            public void AddFilter(string typeName, string displayName, Func<BeatmapLevel, bool> getter) {
+                 var type = _moduleBuilder.CreateFilterType(
+-                    $"{displayName.Replace(' ', '_')}Filter",
++                    $"{typeName}Filter",
+                     _filterInterface, _transformerPluginInterface,
+                     displayName, getter.Method
+                 );
+diff --git a/Source/7_Utils/StaticUtils/FormatUtils.cs b/Source/7_Utils/StaticUtils/FormatUtils.cs
+index eae7ee4..74161de 100644
+--- a/Source/7_Utils/StaticUtils/FormatUtils.cs
++++ b/Source/7_Utils/StaticUtils/FormatUtils.cs
+@@ -12,7 +12,7 @@ namespace BeatLeader {
+ 
+         public static string GetFullPlatformName(string serverPlatform) {
+             return serverPlatform switch {
+-                "oculus" => "Oculus Standalone",
++                "oculus" => "Oculus 一体机",
+                 "oculuspc" => "Oculus PC",
+                 "steam" => "Steam",
+                 _ => serverPlatform
+@@ -231,7 +231,7 @@ namespace BeatLeader {
+         private static readonly Color HighAccColor = new Color(1f, 0.39f, 0.28f);
+ 
+         public static string FormatAcc(float value) {
+-            return value == 0f ? "<size=90%>Not Ready" : $"<color=#{GetAccColorString(value)}>{value * 100.0f:F2}<size=70%>%</size>";
++            return value == 0f ? "<size=90%>尚未就绪" : $"<color=#{GetAccColorString(value)}>{value * 100.0f:F2}<size=70%>%</size>";
+         }
+ 
+         private static string GetAccColorString(float acc) {
+diff --git a/Source/8_UI/FlowCoordinator/BeatLeaderFlowCoordinator.cs b/Source/8_UI/FlowCoordinator/BeatLeaderFlowCoordinator.cs
+index 49291ec..c2fbbec 100644
+--- a/Source/8_UI/FlowCoordinator/BeatLeaderFlowCoordinator.cs
++++ b/Source/8_UI/FlowCoordinator/BeatLeaderFlowCoordinator.cs
+@@ -30,7 +30,7 @@ namespace BeatLeader {
+         public override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
+             if (!firstActivation) return;
+             showBackButton = true;
+-            SetTitle(Plugin.PluginId);
++            SetTitle(Plugin.FancyName);
+             ProvideInitialViewControllers(_replayLaunchViewController);
+         }
+ 
+diff --git a/Source/8_UI/FlowCoordinator/BeatLeaderMenuButtonManager.cs b/Source/8_UI/FlowCoordinator/BeatLeaderMenuButtonManager.cs
+index f2f66e8..0059783 100644
+--- a/Source/8_UI/FlowCoordinator/BeatLeaderMenuButtonManager.cs
++++ b/Source/8_UI/FlowCoordinator/BeatLeaderMenuButtonManager.cs
+@@ -9,7 +9,7 @@ namespace BeatLeader {
+         
+         #region MenuButton
+ 
+-        private const string Description = "Opens BeatLeader replays panel";
++        private const string Description = "打开 BeatLeader 回放面板";
+ 
+         public static bool MenuButtonEnabled {
+             get => ConfigFileData.Instance.MenuButtonEnabled;
+@@ -19,7 +19,7 @@ namespace BeatLeader {
+         private static event Action? MenuButtonClickedEvent;
+         
+         private static readonly MenuButton menuButton = new(
+-            Plugin.PluginId, Description, 
++            Plugin.FancyName, Description, 
+             () => MenuButtonClickedEvent?.Invoke());
+ 
+         #endregion
+diff --git a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.cs b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.cs
+index abed3d6..38db177 100644
+--- a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.cs
++++ b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.cs
+@@ -15,15 +15,15 @@ namespace BeatLeader.Components {
+     internal class DownloadBeatmapPanel : ReeUIComponentV2 {
+         #region Configuration
+ 
+-        private const string HelpText = "<size=3>* Press 'Download Map' button again to proceed \n* Press on the song to open it in browser</size>";
+-        private const string WaitText = "Wait a little...";
+-        private const string FinishedText = "<size=3>The map is installed! \nPress 'Back' to continue</size>";
+-        private const string FailedText = "<size=3>An error occured during installation! \nPress 'Back' to continue</size>";
+-        private const string InvalidText = "<size=2.7>Oops.. Force request failed, the version does not exist! \nPress 'Back' to continue</size>";
+-        private const string ForceText = "<size=3>It seems like the map has no valid version! \nAttempting to get the map from CDN...</size>";
++        private const string HelpText = "<size=3>* 再次点击“下载谱面”按钮继续 \n* 点击歌曲在浏览器中打开</size>";
++        private const string WaitText = "请稍候...";
++        private const string FinishedText = "<size=3>谱面已安装！\n点击“返回”继续</size>";
++        private const string FailedText = "<size=3>安装过程中发生错误！\n点击“返回”继续</size>";
++        private const string InvalidText = "<size=2.7>糟糕……强制请求失败，该版本不存在！\n点击“返回”继续</size>";
++        private const string ForceText = "<size=3>该谱面似乎没有可用版本！\n正在尝试从 CDN 获取谱面……</size>";
+ 
+-        private const string FailedPanelText = "Sadly, Monke cannot find the map!";
+-        private const string IdlingPanelText = "Monke has no work to do!";
++        private const string FailedPanelText = "很遗憾，猴子找不到这张谱面！";
++        private const string IdlingPanelText = "猴子现在无事可做！";
+ 
+         #endregion
+ 
+@@ -82,7 +82,7 @@ namespace BeatLeader.Components {
+             }
+         }
+ 
+-        private string _backText = "Back";
++        private string _backText = "返回";
+ 
+         #endregion
+ 
+@@ -119,8 +119,8 @@ namespace BeatLeader.Components {
+                     break;
+                 case State.ReadyToDownload:
+                     _mapPreviewImage.SetImage(_mapDetail!.versions![0].coverURL);
+-                    _mapText.text = "By " + _mapDetail.metadata!.levelAuthorName;
+-                    _mapBsrText.text = "BSR: " + _mapDetail.id;
++                    _mapText.text = "谱师：" + _mapDetail.metadata!.levelAuthorName;
++                    _mapBsrText.text = "BSR：" + _mapDetail.id;
+                     _downloadInfoText.text = HelpText;
+                     _downloadPanelObject.SetActive(true);
+                     break;
+diff --git a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/HorizontalMiniProfileContainer.cs b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/HorizontalMiniProfileContainer.cs
+index 00bc168..de420ce 100644
+--- a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/HorizontalMiniProfileContainer.cs
++++ b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/HorizontalMiniProfileContainer.cs
+@@ -23,9 +23,9 @@ namespace BeatLeader.Components {
+ 
+         #region Text
+ 
+-        private const string LoadingMessage = "Loading...";
+-        private const string FailedMessage = "Player with such id doesn't exists";
+-        private const string NotSelectedMessage = "Unknown player";
++        private const string LoadingMessage = "加载中...";
++        private const string FailedMessage = "找不到该 ID 的玩家";
++        private const string NotSelectedMessage = "未知玩家";
+ 
+         [UIValue("loading-text"), UsedImplicitly]
+         private string LoadingText {
+diff --git a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList.cs b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList.cs
+index c2a297a..a98bc59 100644
+--- a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList.cs
++++ b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList.cs
+@@ -190,11 +190,11 @@ namespace BeatLeader.Components {
+                     || ReplayHeader.ReplayInfo is not { } info) return;
+                 ShowBeatmapName = false;
+                 TopRightText = info.LevelEndType switch {
+-                    Clear => "Completed",
+-                    Quit or Restart => "Unfinished",
+-                    Practice => "Practice",
+-                    Fail => $"Failed at {FormatTime(Mathf.FloorToInt(ReplayHeader.ReplayInfo.FailTime))}",
+-                    _ => "Unknown"
++                    Clear => "已完成",
++                    Quit or Restart => "未完成",
++                    Practice => "练习模式",
++                    Fail => $"失败于 {FormatTime(Mathf.FloorToInt(ReplayHeader.ReplayInfo.FailTime))}",
++                    _ => "未知"
+                 };
+                 BottomRightText = FormatUtils.GetDateTimeString(info.Timestamp);
+                 reuseIdentifier = nameof(ReplayDataCell);
+@@ -227,8 +227,8 @@ namespace BeatLeader.Components {
+             private static readonly Color idlingColor = selectColor.ColorWithAlpha(0.3f);
+ 
+             protected override void OnConstruct() {
+-                const string UNKNOWN = "Unknown";
+-                TopLeftText = "Corrupted file";
++                const string UNKNOWN = "未知";
++                TopLeftText = "文件已损坏";
+                 BottomLeftText = Path.GetFileNameWithoutExtension(ReplayHeader!.FilePath);
+                 TopRightText = UNKNOWN;
+                 BottomRightText = UNKNOWN;
+diff --git a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapPreviewCell.cs b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapPreviewCell.cs
+index e3206fd..b93ebd1 100644
+--- a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapPreviewCell.cs
++++ b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapPreviewCell.cs
+@@ -28,9 +28,9 @@ namespace BeatLeader.Components {
+                     0,
+                     false,
+                     string.Empty,
+-                    "Click to select",
++                    "点击选择",
+                     string.Empty,
+-                    "Unknown",
++                    "未知",
+                     Array.Empty<string>(),
+                     Array.Empty<string>(),
+                     0,
+diff --git a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.cs b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.cs
+index 9267a4e..07dc3cf 100644
+--- a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.cs
++++ b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.cs
+@@ -205,7 +205,7 @@ namespace BeatLeader.Components {
+         [UIAction("select-tab"), UsedImplicitly]
+         private void HandleTabSelected(SegmentedControl segmentedControl, int idx) {
+             var tabName = segmentedControl.cells[idx].GetComponentInChildren<TMP_Text>().text;
+-            _currentTabOpened = tabName is "current";
++            _currentTabOpened = tabName is "当前";
+             RefreshBeatmapPreview();
+         }
+ 
+diff --git a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.cs b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.cs
+index 2de198a..3054e17 100644
+--- a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.cs
++++ b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.cs
+@@ -187,9 +187,9 @@ namespace BeatLeader.Components {
+             Finish
+         }
+ 
+-        private const string FirstConfirmationMessage = "Do you really want to delete all local replays?";
+-        private const string SecondConfirmationMessage = "ALL OF YOUR DATA WILL BE ERASED! Do you REALLY want to proceed?";
+-        private const string FinishMessage = "Successfully deleted {0} replays";
++        private const string FirstConfirmationMessage = "确定要删除所有本地回放吗？";
++        private const string SecondConfirmationMessage = "你的所有数据都会被清除！确定要继续吗？";
++        private const string FinishMessage = "已成功删除 {0} 个回放";
+ 
+         private ModalState _modalState;
+         private int _deletedReplaysCount;
+diff --git a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/SearchFiltersPanel.cs b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/SearchFiltersPanel.cs
+index 1945223..e64e30a 100644
+--- a/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/SearchFiltersPanel.cs
++++ b/Source/8_UI/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/SearchFiltersPanel.cs
+@@ -49,7 +49,7 @@ namespace BeatLeader.Components {
+         protected override void OnInitialize() {
+             _modal.blockerClickedEvent += HandleModalClosed;
+             _modal.SetField("_animateParentCanvas", false);
+-            _searchPanel.Placeholder = "Search Player";
++            _searchPanel.Placeholder = "搜索玩家";
+         }
+ 
+         protected override void OnInstantiate() {
+@@ -95,9 +95,9 @@ namespace BeatLeader.Components {
+         private void HandleFiltersChanged(FiltersMenu.FiltersData filters) {
+             _filtersData = filters;
+             _filterPanel.SetFilters(new[] {
+-                filters.overrideBeatmap ? "Beatmap Filter" : null,
+-                filters.beatmapCharacteristic is not null ? "Characteristic Filter" : null,
+-                filters.beatmapDifficulty is not null ? "Difficulty Filter" : null
++                filters.overrideBeatmap ? "谱面筛选" : null,
++                filters.beatmapCharacteristic is not null ? "谱面特征筛选" : null,
++                filters.beatmapDifficulty is not null ? "难度筛选" : null
+             }.OfType<string>().ToArray());
+             RefreshSearchData();
+         }
+diff --git a/Source/8_UI/Leaderboard/Components/ClanScoreDetails/ClanMiniProfile.cs b/Source/8_UI/Leaderboard/Components/ClanScoreDetails/ClanMiniProfile.cs
+index 4c5fd69..211321f 100644
+--- a/Source/8_UI/Leaderboard/Components/ClanScoreDetails/ClanMiniProfile.cs
++++ b/Source/8_UI/Leaderboard/Components/ClanScoreDetails/ClanMiniProfile.cs
+@@ -68,7 +68,7 @@ namespace BeatLeader.Components {
+             _rankTextBuilder.Clear();
+             _rankTextBuilder.Append(FormatUtils.FormatRank(_clan.rank, true));
+             _rankTextBuilder.Append($"<space=1.0em>{_clan.rankedPoolPercentCaptured * 100:F1}<size=70%><color=#888888>%</size></color>");
+-            _rankTextBuilder.Append($"<space=0.6em>{_clan.captureLeaderboardsCount}<size=70%><color=#888888> maps</size></color>");
++            _rankTextBuilder.Append($"<space=0.6em>{_clan.captureLeaderboardsCount}<size=70%><color=#888888> 张谱面</size></color>");
+ 
+             _name.text = _clan.name;
+             _rankText.text = _rankTextBuilder.ToString();
+diff --git a/Source/8_UI/Leaderboard/Components/Header/LeaderboardInfoPanel.cs b/Source/8_UI/Leaderboard/Components/Header/LeaderboardInfoPanel.cs
+index 2ff7e96..895d95f 100644
+--- a/Source/8_UI/Leaderboard/Components/Header/LeaderboardInfoPanel.cs
++++ b/Source/8_UI/Leaderboard/Components/Header/LeaderboardInfoPanel.cs
+@@ -145,28 +145,28 @@ namespace BeatLeader.Components {
+             switch (qualificationInfo.criteriaMet) {
+                 case 1:
+                     _criteriaCheckbox.SetState(QualificationCheckbox.State.Checked);
+-                    _criteriaCheckbox.HoverHint = $"Criteria passed{criteriaPostfix}";
++                    _criteriaCheckbox.HoverHint = $"条件已通过{criteriaPostfix}";
+                     break;
+                 case 2:
+                     _criteriaCheckbox.SetState(QualificationCheckbox.State.Failed);
+-                    _criteriaCheckbox.HoverHint = $"Criteria failed{criteriaPostfix}";
++                    _criteriaCheckbox.HoverHint = $"条件未通过{criteriaPostfix}";
+                     break;
+                 case 3:
+                     _criteriaCheckbox.SetState(QualificationCheckbox.State.OnHold);
+-                    _criteriaCheckbox.HoverHint = $"Criteria on hold{criteriaPostfix}";
++                    _criteriaCheckbox.HoverHint = $"条件暂缓{criteriaPostfix}";
+                     break;
+                 default:
+                     _criteriaCheckbox.SetState(QualificationCheckbox.State.Neutral);
+-                    _criteriaCheckbox.HoverHint = $"Awaiting criteria check{criteriaPostfix}";
++                    _criteriaCheckbox.HoverHint = $"等待条件审核{criteriaPostfix}";
+                     break;
+             }
+ 
+             if (qualificationInfo.approved) {
+                 _approvalCheckbox.SetState(QualificationCheckbox.State.Checked);
+-                _approvalCheckbox.HoverHint = "Qualified!";
++                _approvalCheckbox.HoverHint = "已通过审核！";
+             } else {
+                 _approvalCheckbox.SetState(QualificationCheckbox.State.Neutral);
+-                _approvalCheckbox.HoverHint = "Awaiting RT approval";
++                _approvalCheckbox.HoverHint = "等待 RT 审核";
+             }
+         }
+ 
+diff --git a/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs b/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs
+index b94ae71..4fe5e24 100644
+--- a/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs
++++ b/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs
+@@ -62,7 +62,17 @@ namespace BeatLeader.Components {
+                 modifiersApplied = true;
+             }
+ 
+-            var text = _rankedStatus.ToString();
++            var text = _rankedStatus switch {
++                RankedStatus.Unranked => "未排位",
++                RankedStatus.Nominated => "提名中",
++                RankedStatus.Qualified => "已合格",
++                RankedStatus.Ranked => "已排位",
++                RankedStatus.Unrankable => "不可排位",
++                RankedStatus.Outdated => "已过期",
++                RankedStatus.Event => "活动",
++                RankedStatus.OST => "原声集",
++                _ => "未知"
++            };
+             var modifiersIndicator = modifiersApplied ? "<color=green>[M]</color>" : string.Empty;
+             if (_diffInfo.stars > 0) text += $": {FormatUtils.FormatStars(stars)} {modifiersIndicator}";
+             _statusText.text = text;
+diff --git a/Source/8_UI/Leaderboard/Components/Header/SkillTriangle.cs b/Source/8_UI/Leaderboard/Components/Header/SkillTriangle.cs
+index b2499be..ff017ed 100644
+--- a/Source/8_UI/Leaderboard/Components/Header/SkillTriangle.cs
++++ b/Source/8_UI/Leaderboard/Components/Header/SkillTriangle.cs
+@@ -37,9 +37,9 @@ namespace BeatLeader.Components {
+         private const string StarSymbol = "<size=70%>★</size>";
+ 
+         public void SetValues(float techRating, float accRating, float passRating) {
+-            _textComponentA.text = FormatLabel("Tech", techRating);
+-            _textComponentB.text = FormatLabel("Acc", accRating);
+-            _textComponentC.text = FormatLabel("Pass", passRating);
++            _textComponentA.text = FormatLabel("技术", techRating);
++            _textComponentB.text = FormatLabel("准确", accRating);
++            _textComponentC.text = FormatLabel("通过", passRating);
+ 
+             _normalizedValues.x = Mathf.Clamp01(techRating / MaxRating);
+             _normalizedValues.y = Mathf.Clamp01(accRating / MaxRating);
+diff --git a/Source/8_UI/Leaderboard/Components/MainPanel/BeatLeaderInfo.cs b/Source/8_UI/Leaderboard/Components/MainPanel/BeatLeaderInfo.cs
+index 9567222..c9fcd3c 100644
+--- a/Source/8_UI/Leaderboard/Components/MainPanel/BeatLeaderInfo.cs
++++ b/Source/8_UI/Leaderboard/Components/MainPanel/BeatLeaderInfo.cs
+@@ -76,8 +76,8 @@ namespace BeatLeader.Components {
+ 
+         #region ModVersion
+ 
+-        private const string OutdatedModVersionText = "<color=#FF8888><bll>ls-mod-is-outdated</bll>!";
+-        private const string UpdatedModVersionText = "<color=#88FF88><bll>ls-mod-is-up-to-date</bll>!";
++        private const string OutdatedModVersionText = "<color=#FF8888><bll>ls-mod-is-outdated</bll></color>";
++        private const string UpdatedModVersionText = "<color=#88FF88><bll>ls-mod-is-up-to-date</bll></color>";
+ 
+         private string _versionInfoText = "";
+ 
+diff --git a/Source/8_UI/Leaderboard/Components/MainPanel/EmptyBoardMessage.cs b/Source/8_UI/Leaderboard/Components/MainPanel/EmptyBoardMessage.cs
+index a773ca0..0ef823b 100644
+--- a/Source/8_UI/Leaderboard/Components/MainPanel/EmptyBoardMessage.cs
++++ b/Source/8_UI/Leaderboard/Components/MainPanel/EmptyBoardMessage.cs
+@@ -24,7 +24,7 @@ namespace BeatLeader.Components {
+ 
+         private const string GoodNewsColor = "#88FF88";
+         private const string BadNewsColor = "#FF8888";
+-        private const string DefaultErrorMessage = "An unexpected error occured";
++        private const string DefaultErrorMessage = "发生意外错误";
+ 
+         private void OnScoresRequestStateChanged(API.RequestState state, ScoresTableContent result, string failReason) {
+             switch (state) {
+@@ -52,8 +52,8 @@ namespace BeatLeader.Components {
+         private void ShowEmpty() {
+             SetText(
+                 GoodNewsColor,
+-                "No scores yet",
+-                "Be the first!"
++                "暂无成绩",
++                "快来抢占首杀！"
+             );
+             FadeIn();
+         }
+@@ -61,7 +61,7 @@ namespace BeatLeader.Components {
+         private void ShowError(string reason) {
+             SetText(
+                 BadNewsColor,
+-                "Oops!",
++                "哎呀！",
+                 reason.IsEmpty() ? DefaultErrorMessage : reason.Truncate(50, true)
+             );
+             FadeIn();
+diff --git a/Source/8_UI/Leaderboard/Components/MainPanel/Voting/StarsSelector.cs b/Source/8_UI/Leaderboard/Components/MainPanel/Voting/StarsSelector.cs
+index b6a34da..12b9783 100644
+--- a/Source/8_UI/Leaderboard/Components/MainPanel/Voting/StarsSelector.cs
++++ b/Source/8_UI/Leaderboard/Components/MainPanel/Voting/StarsSelector.cs
+@@ -29,7 +29,7 @@ namespace BeatLeader.Components {
+ 
+         [UIAction("slider-formatter"), UsedImplicitly]
+         private string SliderFormatter(float value) {
+-            return value > 0 ? $"{value:F1}*" : "skip";
++            return value > 0 ? $"{value:F1}*" : "跳过";
+         }
+ 
+         #endregion
+diff --git a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/AccuracyDetailsRow.cs b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/AccuracyDetailsRow.cs
+index 9bd98d3..b97f36b 100644
+--- a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/AccuracyDetailsRow.cs
++++ b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/AccuracyDetailsRow.cs
+@@ -27,7 +27,12 @@ namespace BeatLeader.Components {
+         #region SetValues
+ 
+         public void SetValues(Type type, float leftValue, float rightValue) {
+-            Label = type.ToString();
++            Label = type switch {
++                Type.TD => "时间依赖",
++                Type.Pre => "切前",
++                Type.Post => "切后",
++                _ => type.ToString()
++            };
+             LeftValue = Format(type, leftValue);
+             RightValue = Format(type, rightValue);
+         }
+diff --git a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ReplayPanel.cs b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ReplayPanel.cs
+index f6827ab..ce542e4 100644
+--- a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ReplayPanel.cs
++++ b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ReplayPanel.cs
+@@ -94,7 +94,7 @@ namespace BeatLeader.Components {
+ 
+         private void OnDownloadProgressChanged(float uploadProgress, float downloadProgress, float overallProgress) {
+             if (_blockIncomingEvents) return;
+-            _downloadText.text = $"<alpha=#66>Downloading: {downloadProgress * 100:F0}%";
++            _downloadText.text = $"<alpha=#66>正在下载：{downloadProgress * 100:F0}%";
+         }
+ 
+         private void OnDownloadRequestStateChanged(API.RequestState state, Replay result, string failReason) {
+@@ -104,7 +104,7 @@ namespace BeatLeader.Components {
+             RefreshDownloadState(_isDownloading);
+             switch (state) {
+                 case API.RequestState.Finished:
+-                    _downloadText.text = "<alpha=#66>Finished!";
++                    _downloadText.text = "<alpha=#66>已完成！";
+                     if (PluginConfig.EnableReplayCaching) ReplayerCache.TryWriteReplay(_score!.id, result);
+                     SetPlayButtonInteractable(false);
+                     StartReplay(result);
+@@ -125,7 +125,7 @@ namespace BeatLeader.Components {
+                 return;
+             }
+             if (_score is null) {
+-                _downloadText.text = FormatFailString("Score is unavailable!");
++                _downloadText.text = FormatFailString("成绩不可用！");
+                 return;
+             }
+             if (ReplayerCache.TryReadReplay(_score.id, out var storedReplay)) {
+@@ -144,7 +144,7 @@ namespace BeatLeader.Components {
+         #region Format
+ 
+         private static string FormatFailString(string failReason) {
+-            return $"<color=red>Fail: {failReason}</color>";
++            return $"<color=red>失败：{failReason}</color>";
+         }
+ 
+         #endregion
+diff --git a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreOverviewPage1.cs b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreOverviewPage1.cs
+index 276d6ce..f062f94 100644
+--- a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreOverviewPage1.cs
++++ b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreOverviewPage1.cs
+@@ -79,7 +79,7 @@ namespace BeatLeader.Components {
+         private static string GetTimeSetString(Score score) {
+             var absoluteTimeString = $"<size=100%><color={Neutral}>{FormatUtils.GetDateTimeString(score.timeSet)}</color></size>";
+             var relativeTimeString = $"<size=80%><color={Neutral}>   ({FormatUtils.GetRelativeTimeString(score.timeSet, false)})</color></size>";
+-            var headsetString = $"<size=100%><color={Neutral}>{score.headsetName ?? "Unknown HMD"}</color></size>";
++            var headsetString = $"<size=100%><color={Neutral}>{score.headsetName ?? "未知头显"}</color></size>";
+             
+             var sb = new StringBuilder(200);
+             
+@@ -118,7 +118,7 @@ namespace BeatLeader.Components {
+                 sb.AppendLine($"<color={Faded}><bll>ls-modifiers</bll>: <color={Neutral}>{score.modifiers}");
+             }
+ 
+-            if (score.fullCombo) sb.Append($"<color={Good}>Full Combo</color>    ");
++            if (score.fullCombo) sb.Append($"<color={Good}>全连</color>    ");
+             if (score.missedNotes > 0) sb.Append($"<color={Faded}><bll>ls-misses</bll>: <color={Bad}>{score.missedNotes}</color>    ");
+             if (score.badCuts > 0) sb.Append($"<color={Faded}><bll>ls-bad-cuts</bll>: <color={Bad}>{score.badCuts}</color>    ");
+             if (score.bombCuts > 0) sb.Append($"<color={Faded}><bll>ls-bomb-cuts</bll>: <color={Bad}>{score.bombCuts}</color>    ");
+diff --git a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreStatsLoadingScreen.cs b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreStatsLoadingScreen.cs
+index db0c0db..d2e5baa 100644
+--- a/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreStatsLoadingScreen.cs
++++ b/Source/8_UI/Leaderboard/Components/ScoreInfoPanel/ScoreStatsLoadingScreen.cs
+@@ -20,8 +20,8 @@ namespace BeatLeader.Components {
+ 
+         #region Events
+ 
+-        private const string FailMessage = "<color=#FF8888>Oops!\n<size=60%>Something went wrong";
+-        private const string LoadingMessage = "Loading...";
++        private const string FailMessage = "<color=#FF8888>哎呀！\n<size=60%>出了点问题";
++        private const string LoadingMessage = "加载中...";
+ 
+         private void OnScoreStatsRequestStateChanged(API.RequestState state, ScoreStats result, string failReason) {
+             Text = state switch {
+diff --git a/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs b/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs
+index 70a1afb..b6fe16c 100644
+--- a/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs
++++ b/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs
+@@ -49,7 +49,7 @@ namespace BeatLeader.Components {
+         private void OnProfileRequestStateChanged(API.RequestState state, User result, string failReason) {
+             switch (state) {
+                 case API.RequestState.Uninitialized:
+-                    OnProfileRequestFailed("Error");
++                    OnProfileRequestFailed("错误");
+                     break;
+                 case API.RequestState.Failed:
+                     OnProfileRequestFailed(failReason);
+@@ -71,7 +71,7 @@ namespace BeatLeader.Components {
+         }
+ 
+         private void OnProfileRequestStarted() {
+-            NameText = "Loading...";
++            NameText = "加载中...";
+             StatsActive = false;
+         }
+ 
+diff --git a/Source/8_UI/Leaderboard/Components/TopPanel/StatusBar.cs b/Source/8_UI/Leaderboard/Components/TopPanel/StatusBar.cs
+index 160eec1..387f98e 100644
+--- a/Source/8_UI/Leaderboard/Components/TopPanel/StatusBar.cs
++++ b/Source/8_UI/Leaderboard/Components/TopPanel/StatusBar.cs
+@@ -39,10 +39,10 @@ namespace BeatLeader.Components {
+         private void OnVoteRequestStateChanged(API.RequestState state, VoteStatus result, string failReason) {
+             switch (state) {
+                 case API.RequestState.Finished:
+-                    ShowGoodNews("Your vote has been accepted!");
++                    ShowGoodNews("投票已被接受！");
+                     break;
+                 case API.RequestState.Failed:
+-                    ShowBadNews($"Vote failed! {failReason}");
++                    ShowBadNews($"投票失败！{failReason}");
+                     break;
+             }
+         }
+@@ -50,7 +50,7 @@ namespace BeatLeader.Components {
+         private void OnProfileRequestStateChanged(API.RequestState state, User result, string failReason) {
+             switch (state) {
+                 case API.RequestState.Failed:
+-                    ShowBadNews($"Profile update failed! {failReason}");
++                    ShowBadNews($"个人资料更新失败！{failReason}");
+                     break;
+             }
+         }
+@@ -58,10 +58,10 @@ namespace BeatLeader.Components {
+         private void OnUploadRequestStateChanged(API.RequestState state, Score result, string failReason) {
+             switch (state) {
+                 case API.RequestState.Finished:
+-                    ShowGoodNews("Score uploaded!");
++                    ShowGoodNews("成绩已上传！");
+                     break;
+                 case API.RequestState.Failed:
+-                    ShowBadNews($"Score upload failed! {failReason}");
++                    ShowBadNews($"成绩上传失败！{failReason}");
+                     break;
+             }
+         }
+diff --git a/Source/8_UI/MainMenu/Modals/MapDownloadDialog.cs b/Source/8_UI/MainMenu/Modals/MapDownloadDialog.cs
+index 3ace40e..0156804 100644
+--- a/Source/8_UI/MainMenu/Modals/MapDownloadDialog.cs
++++ b/Source/8_UI/MainMenu/Modals/MapDownloadDialog.cs
+@@ -122,7 +122,7 @@ namespace BeatLeader.UI.MainMenu {
+ 
+             offClickCloses = true;
+             _mapDownloaded = map != null;
+-            _finishedText.text = _mapDownloaded ? "Download has finished" : "Download has failed!";
++            _finishedText.text = _mapDownloaded ? "下载已完成" : "下载失败！";
+             _loadingContainer.SetActive(false);
+             _finishedContainer.SetActive(true);
+ 
+diff --git a/Source/8_UI/MainMenu/Modals/MapPreviewDialog.cs b/Source/8_UI/MainMenu/Modals/MapPreviewDialog.cs
+index 389fc16..b33e325 100644
+--- a/Source/8_UI/MainMenu/Modals/MapPreviewDialog.cs
++++ b/Source/8_UI/MainMenu/Modals/MapPreviewDialog.cs
+@@ -148,7 +148,7 @@ namespace BeatLeader.UI.MainMenu {
+             
+             MapName = Context.song.name;
+             SongAuthor = Context.song.author;
+-            Mapper = $"Mapped by {Context.song.mapper}";
++            Mapper = $"谱师：{Context.song.mapper}";
+             Description = Context.description;
+             TrendingValue = Context.trendingValue;
+             
+@@ -245,7 +245,7 @@ namespace BeatLeader.UI.MainMenu {
+             }
+ 
+             // If we get here, something went wrong
+-            _finishedText.text = "Download failed!";
++            _finishedText.text = "下载失败！";
+             _loadingContainer.SetActive(false);
+             _finishedContainer.SetActive(true);
+             _playButton.interactable = true;
+diff --git a/Source/8_UI/MainMenu/OtherNews/EventNewsPanel.cs b/Source/8_UI/MainMenu/OtherNews/EventNewsPanel.cs
+index eab1503..df4ba53 100644
+--- a/Source/8_UI/MainMenu/OtherNews/EventNewsPanel.cs
++++ b/Source/8_UI/MainMenu/OtherNews/EventNewsPanel.cs
+@@ -22,7 +22,7 @@ namespace BeatLeader.UI.MainMenu {
+ 
+         protected override void OnInitialize() {
+             base.OnInitialize();
+-            header.Setup("BeatLeader Events");
++            header.Setup("BeatLeader 活动");
+         }
+ 
+         protected override void OnRootStateChange(bool active) {
+@@ -51,7 +51,7 @@ namespace BeatLeader.UI.MainMenu {
+                 case API.RequestState.Failed:
+                     _loadingIndicator.SetActive(false);
+                     _emptyText.gameObject.SetActive(true);
+-                    _emptyText.text = "<color=#ff8888>Failed to load";
++                    _emptyText.text = "<color=#ff8888>加载失败";
+                     DisposeList();
+                     break;
+                 case API.RequestState.Finished: {
+@@ -62,7 +62,7 @@ namespace BeatLeader.UI.MainMenu {
+                         PresentList(result.data);
+                     } else {
+                         _emptyText.gameObject.SetActive(true);
+-                        _emptyText.text = "There is no events";
++                        _emptyText.text = "暂无活动";
+                         DisposeList();
+                     }
+ 
+@@ -92,15 +92,15 @@ namespace BeatLeader.UI.MainMenu {
+ 
+         private string FormatRemainingTime(TimeSpan span) {
+             if (span.TotalDays >= 1) {
+-                return $"Ongoing! {(int)span.TotalDays} day{((int)span.TotalDays > 1 ? "s" : "")} left";
++                return $"进行中！剩余 {(int)span.TotalDays} 天";
+             }
+             if (span.TotalHours >= 1) {
+-                return $"Ongoing! {(int)span.TotalHours} hour{((int)span.TotalHours > 1 ? "s" : "")} left";
++                return $"进行中！剩余 {(int)span.TotalHours} 小时";
+             }
+             if (span.TotalMinutes >= 1) {
+-                return $"Ongoing! {(int)span.TotalMinutes} minute{((int)span.TotalMinutes > 1 ? "s" : "")} left";
++                return $"进行中！剩余 {(int)span.TotalMinutes} 分钟";
+             }
+-            return $"Ongoing! {(int)span.TotalSeconds} second{((int)span.TotalSeconds > 1 ? "s" : "")} left";
++            return $"进行中！剩余 {(int)span.TotalSeconds} 秒";
+         }
+ 
+         private string ScheduleBottomText(FeaturedPreviewPanel panel, PlatformEvent item) {
+@@ -115,7 +115,7 @@ namespace BeatLeader.UI.MainMenu {
+                 
+             } else {
+                 var date = FormatUtils.GetRelativeTimeString(timeSpan, false);
+-                bottomText = $"<color=#884444>Ended {date}";
++                bottomText = $"<color=#884444>已结束 {date}";
+             }
+ 
+             TimeSpan updateDelay;
+@@ -141,7 +141,7 @@ namespace BeatLeader.UI.MainMenu {
+         private void SetupFeaturePreview(FeaturedPreviewPanel panel, PlatformEvent item) {
+             
+             string bottomText = ScheduleBottomText(panel, item);
+-            panel.Setup(item.image, item.name, bottomText, "Details", ButtonAction, ButtonAction);
++            panel.Setup(item.image, item.name, bottomText, "详情", ButtonAction, ButtonAction);
+             return;
+ 
+             void ButtonAction() {
+diff --git a/Source/8_UI/MainMenu/OtherNews/MapNewsPanel.cs b/Source/8_UI/MainMenu/OtherNews/MapNewsPanel.cs
+index 700d33d..586bbe5 100644
+--- a/Source/8_UI/MainMenu/OtherNews/MapNewsPanel.cs
++++ b/Source/8_UI/MainMenu/OtherNews/MapNewsPanel.cs
+@@ -21,7 +21,7 @@ namespace BeatLeader.UI.MainMenu {
+ 
+         protected override void OnInitialize() {
+             base.OnInitialize();
+-            header.Setup("Trending Maps");
++            header.Setup("热门谱面");
+             TrendingMapsRequest.SendRequest();
+             TrendingMapsRequest.AddStateListener(OnRequestStateChanged);
+         }
+@@ -47,7 +47,7 @@ namespace BeatLeader.UI.MainMenu {
+                 case API.RequestState.Failed:
+                     _loadingIndicator.SetActive(false);
+                     _emptyText.gameObject.SetActive(true);
+-                    _emptyText.text = "<color=#ff8888>Failed to load";
++                    _emptyText.text = "<color=#ff8888>加载失败";
+                     DisposeList();
+                     break;
+                 case API.RequestState.Finished: {
+@@ -58,7 +58,7 @@ namespace BeatLeader.UI.MainMenu {
+                         PresentList(result.data);
+                     } else {
+                         _emptyText.gameObject.SetActive(true);
+-                        _emptyText.text = "There is no trending maps";
++                        _emptyText.text = "暂无热门谱面";
+                         DisposeList();
+                     }
+ 
+@@ -87,7 +87,7 @@ namespace BeatLeader.UI.MainMenu {
+         }
+ 
+         private void SetupFeaturePreview(FeaturedPreviewPanel panel, TrendingMapData item) {
+-            panel.Setup(item.song.coverImage, item.song.name, item.song.mapper, "Play", ButtonAction, BackgroundAction);
++            panel.Setup(item.song.coverImage, item.song.name, item.song.mapper, "游玩", ButtonAction, BackgroundAction);
+             return;
+ 
+             void ButtonAction() {
+diff --git a/Source/8_UI/MainMenu/TextNews/TextNewsPanel.cs b/Source/8_UI/MainMenu/TextNews/TextNewsPanel.cs
+index 79fde97..a89c9b9 100644
+--- a/Source/8_UI/MainMenu/TextNews/TextNewsPanel.cs
++++ b/Source/8_UI/MainMenu/TextNews/TextNewsPanel.cs
+@@ -41,7 +41,7 @@ namespace BeatLeader.UI.MainMenu {
+                 case API.RequestState.Failed:
+                     _loadingIndicator.SetActive(false);
+                     _emptyText.gameObject.SetActive(true);
+-                    _emptyText.text = "<color=#ff8888>Failed to load";
++                    _emptyText.text = "<color=#ff8888>加载失败";
+                     DisposeList();
+                     break;
+                 case API.RequestState.Finished: {
+@@ -52,7 +52,7 @@ namespace BeatLeader.UI.MainMenu {
+                         PresentList(result.data);
+                     } else {
+                         _emptyText.gameObject.SetActive(true);
+-                        _emptyText.text = "There is no news";
++                        _emptyText.text = "暂无新闻";
+                         DisposeList();
+                     }
+ 
+diff --git a/Source/8_UI/ModPanel/ModPanelUI.cs b/Source/8_UI/ModPanel/ModPanelUI.cs
+index 5c345dd..f558539 100644
+--- a/Source/8_UI/ModPanel/ModPanelUI.cs
++++ b/Source/8_UI/ModPanel/ModPanelUI.cs
+@@ -8,7 +8,7 @@ namespace BeatLeader {
+         #region Template button
+ 
+         [UIValue("template-button-text")] [UsedImplicitly]
+-        private string _templateButtonText = "Hello world!";
++        private string _templateButtonText = "你好，世界！";
+ 
+         #endregion
+     }
+diff --git a/Source/8_UI/Replayer/Components/Basic/Settings/LayoutEditorSetting.cs b/Source/8_UI/Replayer/Components/Basic/Settings/LayoutEditorSetting.cs
+index 608c8e7..3d9d6cd 100644
+--- a/Source/8_UI/Replayer/Components/Basic/Settings/LayoutEditorSetting.cs
++++ b/Source/8_UI/Replayer/Components/Basic/Settings/LayoutEditorSetting.cs
+@@ -62,7 +62,7 @@ namespace BeatLeader.Components {
+         }
+ 
+         private void HandlePartialDisplayStateChanged(bool state) {
+-            _text.text = state ? "<color=\"red\">Partial Display Mode enabled</color>" : "Edit Layout";
++            _text.text = state ? "<color=\"red\">已启用部分显示模式</color>" : "编辑布局";
+             _button.gameObject.SetActive(!state);
+         }
+ 
+diff --git a/Source/8_UI/Replayer/Components/Infos/HorizontalBeatmapLevelPreview.cs b/Source/8_UI/Replayer/Components/Infos/HorizontalBeatmapLevelPreview.cs
+index 1dd8f1d..1c93290 100644
+--- a/Source/8_UI/Replayer/Components/Infos/HorizontalBeatmapLevelPreview.cs
++++ b/Source/8_UI/Replayer/Components/Infos/HorizontalBeatmapLevelPreview.cs
+@@ -35,7 +35,7 @@ namespace BeatLeader.Components {
+ 
+         #region Editable
+ 
+-        public override string Name { get; } = "Beatmap Preview";
++        public override string Name { get; } = "谱面预览";
+ 
+         public override LayoutMap LayoutMap { get; } = new() {
+             layer = 3,
+diff --git a/Source/8_UI/Replayer/Components/Infos/HorizontalMiniProfile.cs b/Source/8_UI/Replayer/Components/Infos/HorizontalMiniProfile.cs
+index bf0d264..d1c1b7f 100644
+--- a/Source/8_UI/Replayer/Components/Infos/HorizontalMiniProfile.cs
++++ b/Source/8_UI/Replayer/Components/Infos/HorizontalMiniProfile.cs
+@@ -118,7 +118,7 @@ namespace BeatLeader.Components {
+     internal class EditableHorizontalMiniProfile : EditableElement {
+         #region Editable
+ 
+-        public override string Name { get; } = "Mini Profile";
++        public override string Name { get; } = "迷你资料";
+ 
+         public override LayoutMap LayoutMap { get; } = new() {
+             layer = 2,
+diff --git a/Source/8_UI/Replayer/Components/ReplayWatermark.cs b/Source/8_UI/Replayer/Components/ReplayWatermark.cs
+index dba6f85..a32f676 100644
+--- a/Source/8_UI/Replayer/Components/ReplayWatermark.cs
++++ b/Source/8_UI/Replayer/Components/ReplayWatermark.cs
+@@ -35,7 +35,7 @@ namespace BeatLeader.Components {
+         }
+ 
+         public void RefreshText() {
+-            var text = $"<i><b><color=\"red\">REPLAY</color></b>   ";
++            var text = $"<i><b><color=\"red\">回放</color></b>   ";
+             var level = _launchData.BeatmapLevel;
+             text += $"{level.songName} - {level.songAuthorName}   ";
+             if (_launchData.IsBattleRoyale) {
+@@ -44,7 +44,7 @@ namespace BeatLeader.Components {
+             } else {
+                 var player = _launchData.MainReplay.ReplayData.Player;
+                 CanBeDisabled = player != null && ProfileManager.IsCurrentPlayer(player.id);
+-                text += $"Player:  {player?.name ?? "Unknown"}";
++                text += $"玩家：{player?.name ?? "未知"}";
+             }
+             text += "</i>";
+             _text.text = text;
+diff --git a/Source/8_UI/Replayer/Components/Settings/SettingsContainer.cs b/Source/8_UI/Replayer/Components/Settings/SettingsContainer.cs
+index 9143525..286bcbc 100644
+--- a/Source/8_UI/Replayer/Components/Settings/SettingsContainer.cs
++++ b/Source/8_UI/Replayer/Components/Settings/SettingsContainer.cs
+@@ -62,7 +62,7 @@ namespace BeatLeader.Components {
+ 
+             _navigationButton.OnClick += HandleNavigationButtonClicked;
+             _navigationButton.Flow = NavigationButton.FlowDirection.Backward;
+-            _navigationButton.Text = "Back";
++            _navigationButton.Text = "返回";
+             _navigationButton.Color = Color.red;
+         }
+ 
+diff --git a/Source/8_UI/Replayer/Components/Settings/Views/Camera/CameraContentView.cs b/Source/8_UI/Replayer/Components/Settings/Views/Camera/CameraContentView.cs
+index 77fe927..c290b68 100644
+--- a/Source/8_UI/Replayer/Components/Settings/Views/Camera/CameraContentView.cs
++++ b/Source/8_UI/Replayer/Components/Settings/Views/Camera/CameraContentView.cs
+@@ -86,7 +86,7 @@ namespace BeatLeader.Components {
+         protected override void OnInstantiate() {
+             _paramsMenuButton = Instantiate<NavigationButton>(transform);
+             _paramsMenuButton.OnClick += HandleParamsButtonClicked;
+-            _paramsMenuButton.Text = "View params";
++            _paramsMenuButton.Text = "视角参数";
+         }
+ 
+         #endregion
+diff --git a/Source/8_UI/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.cs b/Source/8_UI/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.cs
+index 5fd8d2d..dce6f94 100644
+--- a/Source/8_UI/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.cs
++++ b/Source/8_UI/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.cs
+@@ -143,7 +143,7 @@ namespace BeatLeader.Components {
+             _sensitivityVectorControls = InstantiateOnSceneRoot<VectorControlsContentView>();
+             _sensitivityMenuButton = Instantiate<NavigationButton>(transform);
+             _sensitivityVectorControls.ManualInit(null!);
+-            _sensitivityMenuButton.Setup(this, _sensitivityVectorControls, "Sensitivity");
++            _sensitivityMenuButton.Setup(this, _sensitivityVectorControls, "灵敏度");
+ 
+             _sensitivityVectorControls.Min = 1;
+             _sensitivityVectorControls.Max = 10;
+diff --git a/Source/8_UI/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.cs b/Source/8_UI/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.cs
+index d259903..e730a93 100644
+--- a/Source/8_UI/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.cs
++++ b/Source/8_UI/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.cs
+@@ -39,8 +39,8 @@ namespace BeatLeader.Components {
+ 
+             _posVectorControls.ManualInit(null!);
+             _rotVectorControls.ManualInit(null!);
+-            _posNavigationButton.Setup(this, _posVectorControls, "Position Offset");
+-            _rotNavigationButton.Setup(this, _rotVectorControls, "Rotation Offset");
++            _posNavigationButton.Setup(this, _posVectorControls, "位置偏移");
++            _rotNavigationButton.Setup(this, _rotVectorControls, "旋转偏移");
+ 
+             SetupPositionOffsetMenu();
+             SetupRotationOffsetMenu();
+diff --git a/Source/8_UI/Replayer/Components/Settings/Views/OtherContentView.cs b/Source/8_UI/Replayer/Components/Settings/Views/OtherContentView.cs
+index 1b6db00..099f617 100644
+--- a/Source/8_UI/Replayer/Components/Settings/Views/OtherContentView.cs
++++ b/Source/8_UI/Replayer/Components/Settings/Views/OtherContentView.cs
+@@ -67,8 +67,8 @@ namespace BeatLeader.Components {
+ 
+             _bodyMenuButton = Instantiate<NavigationButton>(transform);
+             _timelineMenuButton = Instantiate<NavigationButton>(transform);
+-            _bodyMenuButton.Setup(this, _bodyContentView, "Body");
+-            _timelineMenuButton.Setup(this, _timelineContentView, "Timeline");
++            _bodyMenuButton.Setup(this, _bodyContentView, "身体");
++            _timelineMenuButton.Setup(this, _timelineContentView, "时间轴");
+         }
+ 
+         #endregion
+diff --git a/Source/8_UI/Replayer/Components/Settings/Views/RootContentView.cs b/Source/8_UI/Replayer/Components/Settings/Views/RootContentView.cs
+index c066c05..b782eca 100644
+--- a/Source/8_UI/Replayer/Components/Settings/Views/RootContentView.cs
++++ b/Source/8_UI/Replayer/Components/Settings/Views/RootContentView.cs
+@@ -55,7 +55,7 @@ namespace BeatLeader.Components {
+             _horizontalSeparator.SeparatorHeight = InputUtils.IsInFPFC ? 10 : 17;
+             _otherContentView = InstantiateOnSceneRoot<OtherContentView>();
+             _otherContentView.ManualInit(null!);
+-            _otherMenuButton.Setup(this, _otherContentView, "Other");
++            _otherMenuButton.Setup(this, _otherContentView, "其他");
+             SetupCameraView();
+         }
+ 
+@@ -66,8 +66,8 @@ namespace BeatLeader.Components {
+         }
+ 
+         private void UpdateCameraButton(bool useExternalCamera) {
+-            _cameraMenuButton.Setup(this, _cameraContentView, "Camera"
+-                + (useExternalCamera ? " <color=\"red\">(External detected)" : ""));
++            _cameraMenuButton.Setup(this, _cameraContentView, "镜头"
++                + (useExternalCamera ? " <color=\"red\">(检测到外部镜头)" : ""));
+             _cameraMenuButton.Interactable = !useExternalCamera;
+         }
+     }
+diff --git a/Source/8_UI/Replayer/Components/Toolbar/ToolbarWithSettings.cs b/Source/8_UI/Replayer/Components/Toolbar/ToolbarWithSettings.cs
+index 07551ec..4dab2ef 100644
+--- a/Source/8_UI/Replayer/Components/Toolbar/ToolbarWithSettings.cs
++++ b/Source/8_UI/Replayer/Components/Toolbar/ToolbarWithSettings.cs
+@@ -9,7 +9,7 @@ namespace BeatLeader.Components {
+         [UIValue("toolbar")] 
+         private Toolbar _toolbar = null!;
+ 
+-        public override string Name { get; } = "Toolbar";
++        public override string Name { get; } = "工具栏";
+ 
+         public override LayoutMap LayoutMap { get; } = new() {
+             layer = 1,
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/BeatmapReplayLaunchPanel.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/BeatmapReplayLaunchPanel.bsml
+index 2758f55..8f41302 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/BeatmapReplayLaunchPanel.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/BeatmapReplayLaunchPanel.bsml
+@@ -29,6 +29,6 @@
+               vertical-fit="PreferredSize">
+       <loading-indicator/>
+     </vertical>
+-    <button text="Cancel" on-click="cancel-loading"/>
++    <button text="取消" on-click="cancel-loading"/>
+   </vertical>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.bsml
+index 25dfe88..881f9a9 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplayDetail/DownloadBeatmapPanel.bsml
+@@ -8,7 +8,7 @@
+               child-control-height="false"
+               child-align="MiddleCenter"
+               spacing="1">
+-      <text text="Searching across the maps..."
++      <text text="正在搜索谱面..."
+             align="Center" size-delta-y="6"/>
+       <horizontal horizontal-fit="PreferredSize"
+                   pref-height="16" pref-width="10">
+@@ -22,7 +22,7 @@
+               child-expand-height="false"
+               child-align="MiddleCenter"
+               horizontal-fit="Unconstrained">
+-      <text text="Monke just found the map on BeatSaver!"
++      <text text="猴子刚在 BeatSaver 找到了谱面！"
+             align="Center" font-size="3.5" size-delta-y="5"/>
+       <button pad="1" text="" skew="0" horizontal-fit="Unconstrained"
+               on-click="open-link-button-click" pref-height="14">
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList/ReplaysList.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList/ReplaysList.bsml
+index 323b3d8..1f49381 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList/ReplaysList.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysList/ReplaysList.bsml
+@@ -1,7 +1,7 @@
+ ﻿<horizontal pref-height="56">
+   <text id="empty-text" font-size="4.2" align="Center"
+         word-wrapping="true" size-delta-y="20"
+-        text="The monkey left you on your own!"/>
++        text="猴子把你一个人留在这儿了！"/>
+   <custom-list id="list" show-scrollbar="true" pref-height="56"
+                visible-cells="~visible-cells" stick-scrolling="true"/>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysListSettingsPanel.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysListSettingsPanel.bsml
+index 948b140..b82855c 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysListSettingsPanel.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/BeatmapReplayLaunchPanel/ReplaysListSettingsPanel.bsml
+@@ -6,25 +6,25 @@
+     <vertical pref-width="60" pref-height="20" pad="2" spacing="2"
+               child-control-height="false" child-align="MiddleCenter">
+       <vertical pref-height="14" vertical-fit="PreferredSize" horizontal-fit="Unconstrained">
+-        <dropdown-list-setting text="Sort By" value="sorter" choices="sorters" 
++        <dropdown-list-setting text="排序方式" value="sorter" choices="sorters" 
+                                bind-value="true" apply-on-change="true"/>
+         <horizontal pref-height="6">
+           <tab-selector id="tab-selector" tab-tag="sort-order-tab" select-cell="select-order"
+                         child-expand-width="true" child-control-width="true"/>
+         </horizontal>
+         <horizontal active="false">
+-          <tab tab-name="Ascending" tags="sort-order-tab"/>
+-          <tab tab-name="Descending" tags="sort-order-tab"/>
++          <tab tab-name="升序" tags="sort-order-tab"/>
++          <tab tab-name="降序" tags="sort-order-tab"/>
+         </horizontal>
+       </vertical>
+       <!--<horizontal pref-height="8">
+         <toggle-setting interactable="~show-corrupted-interactable" 
+-                        text="Show Corrupted Replays" value="show-corrupted"
++                        text="显示损坏的回放" value="show-corrupted"
+                         bind-value="true" apply-on-change="true" pref-width="-1"/>
+       </horizontal>-->
+     </vertical>
+   </modal>
+-  <text text="List controls" align="Left" font-size="3"/>
++  <text text="列表操作" align="Left" font-size="3"/>
+   <horizontal child-control-width="false" spacing="1" vertical-fit="Unconstrained"
+               child-expand-width="false" child-align="MiddleRight">
+     <clickable-image src="#BL_SettingsIcon" preserve-aspect="true"
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapCharacteristicPanel.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapCharacteristicPanel.bsml
+index 24fdef8..57410d7 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapCharacteristicPanel.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapCharacteristicPanel.bsml
+@@ -1,5 +1,5 @@
+ ﻿<horizontal id="container" pref-height="6">
+   <horizontal id="text-container" ignore-layout="true">
+-    <text text="No Characteristics" font-color="grey" font-align="Center"/>
++    <text text="暂无谱面特征" font-color="grey" font-align="Center"/>
+   </horizontal>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapDifficultyPanel.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapDifficultyPanel.bsml
+index 7561052..1ea5bad 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapDifficultyPanel.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapDifficultyPanel.bsml
+@@ -1,5 +1,5 @@
+ ﻿<horizontal id="container" pref-height="6">
+   <horizontal id="text-container" ignore-layout="true">
+-    <text text="No Difficulties" font-color="grey" font-align="Center"/>
++    <text text="暂无难度" font-color="grey" font-align="Center"/>
+   </horizontal>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.bsml
+index 48f72fb..3d96652 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/BeatmapSelector.bsml
+@@ -12,6 +12,6 @@
+                   child-expand-width="true"
+                   child-control-width="true"/>
+   </horizontal>
+-  <tab tab-name="custom" tags="beatmap-selector-tab"/>
+-  <tab tab-name="current" tags="beatmap-selector-tab"/>
++  <tab tab-name="自定义" tags="beatmap-selector-tab"/>
++  <tab tab-name="当前" tags="beatmap-selector-tab"/>
+ </vertical>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/LevelDetailWrapper.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/LevelDetailWrapper.bsml
+index b14e110..7b705b6 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/LevelDetailWrapper.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/BeatmapSelector/LevelDetailWrapper.bsml
+@@ -3,6 +3,6 @@
+           child-expand-height="false"
+           child-control-height="false"
+           child-align="MiddleCenter">
+-    <primary-button text="Select" on-click="on-click" 
++    <primary-button text="选择" on-click="on-click" 
+                     pref-height="10" pref-width="24"/>
+ </vertical>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/FiltersMenu.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/FiltersMenu.bsml
+index 7351693..adc8d8d 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/FiltersMenu.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/FiltersMenu/FiltersMenu.bsml
+@@ -3,7 +3,7 @@
+           child-align="MiddleCenter"
+           spacing="2">
+   <vertical vertical-fit="PreferredSize" pref-height="21">
+-    <toggle-setting text="Filter By Beatmap" value="beatmap-filter"
++    <toggle-setting text="按谱面筛选" value="beatmap-filter"
+                     bind-value="true" apply-on-change="true" pref-width="-1"/>
+     <macro.as-host host="beatmap-selector">
+       <macro.reparent transform="ui-component"/>
+@@ -11,7 +11,7 @@
+   </vertical>
+   <vertical vertical-fit="PreferredSize" horizontal-fit="Unconstrained" pref-height="12">
+     <toggle-setting interactable="~beatmap-characteristic-interactable"
+-                    text="Filter By Characteristic" value="beatmap-characteristic"
++                    text="按谱面特征筛选" value="beatmap-characteristic"
+                     bind-value="true" apply-on-change="true" pref-width="-1"/>
+     <macro.as-host host="beatmap-characteristic-panel">
+       <macro.reparent transform="ui-component"/>
+@@ -19,7 +19,7 @@
+   </vertical>
+   <vertical vertical-fit="PreferredSize" horizontal-fit="Unconstrained" pref-height="12">
+     <toggle-setting interactable="~beatmap-difficulty-interactable"
+-                    text="Filter By Difficulty" value="beatmap-difficulty"
++                    text="按难度筛选" value="beatmap-difficulty"
+                     bind-value="true" apply-on-change="true" pref-width="-1"/>
+     <macro.as-host host="beatmap-difficulty-panel">
+       <macro.reparent transform="ui-component"/>
+diff --git a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.bsml b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.bsml
+index 0d98466..091298f 100644
+--- a/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.bsml
++++ b/Source/9_Resources/BSML/FlowCoordinator/Components/ReplayLaunchView/SearchFiltersPanel/ReplaySettingsMenu/ReplayerSettingsMenu.bsml
+@@ -16,22 +16,22 @@
+                   vertical-fit="PreferredSize">
+           <loading-indicator/>
+         </vertical>
+-        <button text="Cancel" on-click="cancel-replays-deletion"/>
++        <button text="取消" on-click="cancel-replays-deletion"/>
+       </vertical>
+       <!-- FINISH CONTAINER -->
+       <vertical id="deletion-modal-finish-container">
+-        <button text="Ok" horizontal-fit="Unconstrained"
++        <button text="确定" horizontal-fit="Unconstrained"
+                 click-event="close-deletion-modal"/>
+       </vertical>
+       <!-- BUTTONS CONTAINER -->
+       <horizontal id="deletion-modal-buttons-container" spacing="6">
+         <primary-button id="deletion-modal-delete-button"
+-                        on-click="delete-replays" text="Yes"
++                        on-click="delete-replays" text="是"
+                         horizontal-fit="Unconstrained"/>
+         <primary-button id="deletion-modal-delete-button-blue"
+-                        on-click="delete-replays" text="Yes"
++                        on-click="delete-replays" text="是"
+                         horizontal-fit="Unconstrained"/>
+-        <button text="No" horizontal-fit="Unconstrained"
++        <button text="否" horizontal-fit="Unconstrained"
+                 click-event="close-deletion-modal"/>
+       </horizontal>
+     </vertical>
+@@ -40,33 +40,33 @@
+     <macro.reparent transform="ui-component"/>
+   </macro.as-host>
+   <vertical id="replay-saving-settings" pref-height="34" horizontal-fit="Unconstrained">
+-    <text text="Replay Saving Settings" align="Center" font-size="3.5" color="grey"/>
++    <text text="回放保存设置" align="Center" font-size="3.5" color="grey"/>
+     <horizontal id="save-replays-container" pref-height="6">
+-      <toggle-setting text="Save Replays" value="save-replays"
++      <toggle-setting text="保存回放" value="save-replays"
+                       bind-value="true" apply-on-change="true" pref-width="-1"/>
+     </horizontal>
+     <vertical id="toggles-container" vertical-fit="PreferredSize" pref-height="25"
+               horizontal-fit="Unconstrained" pad-left="1" pad-right="1" >
+       <horizontal pref-height="8">
+-        <toggle-setting text="Save On Fail" value="save-after-fail"
++        <toggle-setting text="失败时保存" value="save-after-fail"
+                         bind-value="true" apply-on-change="true" pref-width="-1"/>
+       </horizontal>
+       <horizontal pref-height="8">
+-        <toggle-setting text="Save On Exit" value="save-after-exit"
++        <toggle-setting text="退出时保存" value="save-after-exit"
+                         bind-value="true" apply-on-change="true" pref-width="-1"/>
+       </horizontal>
+       <horizontal pref-height="8">
+-          <toggle-setting text="Save Practice" value="save-practice"
++          <toggle-setting text="保存练习" value="save-practice"
+                           bind-value="true" apply-on-change="true" pref-width="-1"/>
+       </horizontal>
+       <horizontal pref-height="8">
+-        <toggle-setting text="Keep Latest Only" value="override-old"
++        <toggle-setting text="仅保留最新" value="override-old"
+                         bind-value="true" apply-on-change="true" pref-width="-1"/>
+       </horizontal>
+     </vertical>
+   </vertical>
+   <horizontal pref-height="6">
+-    <button id="delete-all-button" text="Delete All Replays" horizontal-fit="Unconstrained"
++    <button id="delete-all-button" text="删除全部回放" horizontal-fit="Unconstrained"
+             on-click="open-deletion-modal" font-color="red"/>
+   </horizontal>
+ </vertical>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/LeaderboardSettings.bsml b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/LeaderboardSettings.bsml
+index f24f277..a736e43 100644
+--- a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/LeaderboardSettings.bsml
++++ b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/LeaderboardSettings.bsml
+@@ -9,6 +9,6 @@
+         <toggle-setting text="&lt;bll&gt;ls-relative-date&lt;/bll&gt;" value="time-mask-value" apply-on-change="true"/>
+         <toggle-setting text="&lt;bll&gt;ls-mistakes&lt;/bll&gt;" value="mistakes-mask-value" apply-on-change="true"/>
+         <toggle-setting text="&lt;bll&gt;ls-pauses&lt;/bll&gt;" value="pauses-mask-value" apply-on-change="true"/>
+-        <toggle-setting text="Clan Capture" value="clan-capture-value" apply-on-change="true"/>
++        <toggle-setting text="公会占领" value="clan-capture-value" apply-on-change="true"/>
+     </vertical>
+ </vertical>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/MapTypeSelector.bsml b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/MapTypeSelector.bsml
+index 89e8401..87b90d1 100644
+--- a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/MapTypeSelector.bsml
++++ b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/MapTypeSelector.bsml
+@@ -1,8 +1,8 @@
+ <horizontal pref-height="5" spacing="1" horizontal-fit="PreferredSize">
+     <macro.define name="button-font-size" value="3"/>
+ 
+-    <button text="Acc" font-size="~button-font-size" face-color="~acc-color" on-click="acc-on-click"/>
+-    <button text="Tech" font-size="~button-font-size" face-color="~tech-color" on-click="tech-on-click"/>
+-    <button text="Midspeed" font-size="~button-font-size" face-color="~midspeed-color" on-click="midspeed-on-click"/>
+-    <button text="Speed" font-size="~button-font-size" face-color="~speed-color" on-click="speed-on-click"/>
++    <button text="准确度" font-size="~button-font-size" face-color="~acc-color" on-click="acc-on-click"/>
++    <button text="技术" font-size="~button-font-size" face-color="~tech-color" on-click="tech-on-click"/>
++    <button text="中速" font-size="~button-font-size" face-color="~midspeed-color" on-click="midspeed-on-click"/>
++    <button text="速度" font-size="~button-font-size" face-color="~speed-color" on-click="speed-on-click"/>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/RankabilitySelector.bsml b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/RankabilitySelector.bsml
+index 0a478d1..7b746ce 100644
+--- a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/RankabilitySelector.bsml
++++ b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/RankabilitySelector.bsml
+@@ -2,6 +2,6 @@
+     <macro.define name="button-width" value="20"/>
+     <macro.define name="button-font-size" value="6"/>
+ 
+-    <button text="&lt;b&gt;NO" pref-width="~button-width" font-size="~button-font-size" face-color="~no-color" on-click="no-on-click"/>
+-    <button text="&lt;b&gt;YES" pref-width="~button-width" font-size="~button-font-size" face-color="~yes-color" on-click="yes-on-click"/>
++    <button text="&lt;b&gt;否" pref-width="~button-width" font-size="~button-font-size" face-color="~no-color" on-click="no-on-click"/>
++    <button text="&lt;b&gt;是" pref-width="~button-width" font-size="~button-font-size" face-color="~yes-color" on-click="yes-on-click"/>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/VotingPanel.bsml b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/VotingPanel.bsml
+index 638417b..ab1f581 100644
+--- a/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/VotingPanel.bsml
++++ b/Source/9_Resources/BSML/Leaderboard/Components/MainPanel/Voting/VotingPanel.bsml
+@@ -7,7 +7,7 @@
+     <!--    PAGE 1    -->
+     <horizontal active="~page-0-active" pref-height="~page-height">
+         <vertical spacing="1">
+-            <text text="&lt;u&gt;Is this map suitable for rank?" font-size="4" font-color="#AAAAAA" align="Center"/>
++            <text text="&lt;u&gt;这张谱面适合排位吗？" font-size="4" font-color="#AAAAAA" align="Center"/>
+ 
+             <macro.as-host host="rankability-selector">
+                 <macro.reparent transform="ui-component"/>
+@@ -18,7 +18,7 @@
+     <!--    PAGE 2    -->
+     <horizontal active="~page-1-active" pref-height="~page-height">
+         <vertical spacing="1">
+-            <text text="&lt;u&gt;Difficulty and category (optional)" font-size="4" font-color="#999999" align="Center"/>
++            <text text="&lt;u&gt;难度与类别（可选）" font-size="4" font-color="#999999" align="Center"/>
+ 
+             <macro.as-host host="stars-selector">
+                 <macro.reparent transform="ui-component"/>
+@@ -35,7 +35,7 @@
+         <vertical pref-width="~arrow-width">
+             <button pref-width="~arrow-width" active="~has-prev-page" text="~l-arrow" on-click="prev-on-click"/>
+         </vertical>
+-        <button pref-width="16" interactable="~can-submit" text="Submit" on-click="submit-on-click"/>
++        <button pref-width="16" interactable="~can-submit" text="提交" on-click="submit-on-click"/>
+         <vertical pref-width="~arrow-width">
+             <button pref-width="~arrow-width" active="~has-next-page" text="~r-arrow" on-click="next-on-click"/>
+         </vertical>
+diff --git a/Source/9_Resources/BSML/Leaderboard/Components/TopPanel/UploadProgressBar.bsml b/Source/9_Resources/BSML/Leaderboard/Components/TopPanel/UploadProgressBar.bsml
+index cbc5e01..90dc42d 100644
+--- a/Source/9_Resources/BSML/Leaderboard/Components/TopPanel/UploadProgressBar.bsml
++++ b/Source/9_Resources/BSML/Leaderboard/Components/TopPanel/UploadProgressBar.bsml
+@@ -2,5 +2,5 @@
+     <vertical id="text-root" min-width="7" pad-left="1" pag-right="1" bg="round-rect-panel">
+         <text id="text-component" text="" font-size="3.4" word-wrapping="false" align="Center"/>
+     </vertical>
+-    <button id="retry-button" text="Retry" font-size="3.4"/>
++    <button id="retry-button" text="重试" font-size="3.4"/>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/MainMenu/Modals/EventDetailsDialog.bsml b/Source/9_Resources/BSML/MainMenu/Modals/EventDetailsDialog.bsml
+index b912208..3f034bf 100644
+--- a/Source/9_Resources/BSML/MainMenu/Modals/EventDetailsDialog.bsml
++++ b/Source/9_Resources/BSML/MainMenu/Modals/EventDetailsDialog.bsml
+@@ -1,10 +1,10 @@
+ ﻿<horizontal pad="2" bg="round-rect-panel">
+     <vertical id="loading-container" spacing="2" vertical-fit="PreferredSize">
+         <loading-indicator preserve-aspect="true" pref-height="8" pref-width="8"/>
+-        <text text="Loading..."/>
++        <text text="加载中..."/>
+     </vertical>
+     <vertical id="event-container" vertical-fit="PreferredSize">
+         <text id="event-description" text="" font-size="3" align="Center"/>
+-        <button text="Download Playlist" active="~download-button-active" on-click="download-button-click"/>
++        <button text="下载歌单" active="~download-button-active" on-click="download-button-click"/>
+     </vertical>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/MainMenu/Modals/MapDownloadDialog.bsml b/Source/9_Resources/BSML/MainMenu/Modals/MapDownloadDialog.bsml
+index 2f7cacc..37b1232 100644
+--- a/Source/9_Resources/BSML/MainMenu/Modals/MapDownloadDialog.bsml
++++ b/Source/9_Resources/BSML/MainMenu/Modals/MapDownloadDialog.bsml
+@@ -1,10 +1,10 @@
+ ﻿<horizontal pad="2" bg="round-rect-panel">
+     <vertical id="loading-container" spacing="2" vertical-fit="PreferredSize">
+         <loading-indicator preserve-aspect="true" pref-height="8" pref-width="8"/>
+-        <text text="Loading..."/>
++        <text text="加载中..."/>
+     </vertical>
+     <vertical id="finished-container">
+         <text id="finished-text" text="" align="Bottom"/>
+-        <button text="Ok" active="~ok-button-active" on-click="ok-button-click"/>
++        <button text="确定" active="~ok-button-active" on-click="ok-button-click"/>
+     </vertical>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/MainMenu/Modals/MapPreviewDialog.bsml b/Source/9_Resources/BSML/MainMenu/Modals/MapPreviewDialog.bsml
+index 06f9fd8..f971957 100644
+--- a/Source/9_Resources/BSML/MainMenu/Modals/MapPreviewDialog.bsml
++++ b/Source/9_Resources/BSML/MainMenu/Modals/MapPreviewDialog.bsml
+@@ -16,12 +16,12 @@
+         
+         <vertical id="loading-container" spacing="2" vertical-fit="PreferredSize">
+             <loading-indicator preserve-aspect="true" pref-height="8" pref-width="8"/>
+-            <text text="Loading..."/>
++            <text text="加载中..."/>
+         </vertical>
+         
+         <vertical id="finished-container" spacing="2">
+             <text id="finished-text" text="" align="Center"/>
+-            <button id="play-button" text="Play" on-click="play-button-click"/>
++            <button id="play-button" text="游玩" on-click="play-button-click"/>
+         </vertical>
+     </vertical>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/MainMenu/OtherNews/FeaturedPreviewPanel.bsml b/Source/9_Resources/BSML/MainMenu/OtherNews/FeaturedPreviewPanel.bsml
+index 5eddfe5..48a23a0 100644
+--- a/Source/9_Resources/BSML/MainMenu/OtherNews/FeaturedPreviewPanel.bsml
++++ b/Source/9_Resources/BSML/MainMenu/OtherNews/FeaturedPreviewPanel.bsml
+@@ -4,5 +4,5 @@
+         <text id="top-text" font-size="4" italics="true" overflow="Ellipsis" align="Left"/>
+         <text id="bottom-text" font-size="3" italics="true" overflow="Ellipsis" font-color="#888888"/>
+     </vertical>
+-    <button id="button" pref-height="8" pref-width="12" text="Details" on-click="OnButtonPressed" pad="0"/>
++    <button id="button" pref-height="8" pref-width="12" text="详情" on-click="OnButtonPressed" pad="0"/>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostHeaderPanel.bsml b/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostHeaderPanel.bsml
+index c7a6ed6..9fcf5d7 100644
+--- a/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostHeaderPanel.bsml
++++ b/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostHeaderPanel.bsml
+@@ -2,7 +2,7 @@
+     <horizontal spacing="2" pref-height="5">
+         <image anchor-pos-x='5' id="avatar" pref-width="5"/>
+         <vertical flexible-width="1000" horizontal-fit="Unconstrained">
+-            <text text="Loading News..." id="name" overflow="Ellipsis"/>
++            <text text="正在加载新闻..." id="name" overflow="Ellipsis"/>
+         </vertical>
+         <vertical anchor-pos-x='-5'>
+             <text text="" id="date" font-size="3" font-color="#888888"/>
+diff --git a/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostPanel.bsml b/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostPanel.bsml
+index 0eb40c0..944036e 100644
+--- a/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostPanel.bsml
++++ b/Source/9_Resources/BSML/MainMenu/TextNews/TextNewsPostPanel.bsml
+@@ -3,7 +3,7 @@
+         <macro.reparent transform="ui-component"/>
+     </macro.as-host>
+     <horizontal>
+-        <text text="Loading..." id="body" font-size="3" word-wrapping="true"/>
++        <text text="加载中..." id="body" font-size="3" word-wrapping="true"/>
+     </horizontal>
+     <img active="false" id="image" preserve-aspect="true" pref-height="44"/>
+ </vertical>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/Replayer/Components/Basic/Settings/SpeedSetting.bsml b/Source/9_Resources/BSML/Replayer/Components/Basic/Settings/SpeedSetting.bsml
+index 8293481..9b3804d 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/Basic/Settings/SpeedSetting.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/Basic/Settings/SpeedSetting.bsml
+@@ -5,7 +5,7 @@
+ 			<vertical child-control-height="false" child-expand-height="false" child-align="MiddleCenter">
+ 
+ 				<horizontal spacing="2">
+-					<text text="Speed" font-align="Left"/>
++					<text text="速度" font-align="Left"/>
+ 					<text text="~speed-multiplier-text" font-align="Right" rich-text="true"/>
+ 				</horizontal>
+ 
+diff --git a/Source/9_Resources/BSML/Replayer/Components/LayoutEditor/LayoutEditor.bsml b/Source/9_Resources/BSML/Replayer/Components/LayoutEditor/LayoutEditor.bsml
+index 3f04829..94fec25 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/LayoutEditor/LayoutEditor.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/LayoutEditor/LayoutEditor.bsml
+@@ -9,7 +9,7 @@
+                         pref-height="4" pref-width="60" horizontal-fit="PreferredSize">
+             <vertical pref-width="50">
+               <horizontal pad-left="2" child-expand-width="false" child-align="MiddleLeft">
+-                <text text="Layout Editor" color="black" font-size="3"/>
++                <text text="布局编辑器" color="black" font-size="3"/>
+               </horizontal>
+             </vertical>
+           </better-image>
+@@ -28,8 +28,8 @@
+           </macro.as-host>
+           <vertical pref-width="22" child-control-height="false"
+             child-expand-height="false" child-align="MiddleCenter">
+-            <button text="Cancel" on-click="cancel-button-clicked" skew="0" pref-height="8" pref-width="18"/>
+-            <primary-button text="Apply" on-click="apply-button-clicked" skew="0" pref-height="8" pref-width="18"/>
++            <button text="取消" on-click="cancel-button-clicked" skew="0" pref-height="8" pref-width="18"/>
++            <primary-button text="应用" on-click="apply-button-clicked" skew="0" pref-height="8" pref-width="18"/>
+           </vertical>
+         </horizontal>
+ 
+diff --git a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/BodyContentView.bsml b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/BodyContentView.bsml
+index c8651a0..9d6c5bb 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/BodyContentView.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/BodyContentView.bsml
+@@ -1,6 +1,6 @@
+ ﻿<horizontal pref-height="27">
+   <vertical child-expand-height="false" pref-width="46">
+-    <bool-setting text="Head" value="show-head" apply-on-change="true" bind-value="true" skew="0"/>
++    <bool-setting text="头部" value="show-head" apply-on-change="true" bind-value="true" skew="0"/>
+   </vertical>
+ </horizontal>
+ 
+diff --git a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/CameraContentView.bsml b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/CameraContentView.bsml
+index 5e1352c..e27c35e 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/CameraContentView.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/CameraContentView.bsml
+@@ -3,7 +3,7 @@
+   <horizontal id="camera-fov-container" pref-height="12">
+     <better-image src="#bl-black-transparent-bg" type="Sliced" ppu="5" pref-height="12" pref-width="48">
+       <vertical pref-width="46">
+-        <text text="Camera FOV" font-align="Center"/>
++        <text text="镜头视野" font-align="Center"/>
+         <slider-setting value="camera-fov" min="50" max="110" increment="1" apply-on-change="true"
+               bind-value="true" show-buttons="true" integer-only="true" hide-text="true" skew="0"/>
+       </vertical>
+@@ -14,7 +14,7 @@
+     <better-image pref-height="19" src="#bl-black-transparent-bg" type="Sliced" ppu="5" pref-width="48">
+       <vertical child-expand-height="false" pref-width="46">
+ 
+-        <text text="Camera View" font-align="Center"/>
++        <text text="镜头视角" font-align="Center"/>
+         <list-setting value="camera-view" choices="camera-view-values" bind-value="true"
+ 							  apply-on-change="true" hide-text="true" skew="0"/>
+ 
+diff --git a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.bsml b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.bsml
+index 78e3e30..84ea277 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/FlyingViewParamsContentView.bsml
+@@ -12,7 +12,7 @@
+     <horizontal pref-height="12">
+       <better-image src="#bl-black-transparent-bg" type="Sliced" ppu="5" pref-width="48">
+         <vertical pref-width="48">
+-          <text text="Fly speed" font-align="Center"/>
++          <text text="飞行速度" font-align="Center"/>
+           <slider-setting value="fly-speed" min="1" max="8" increment="1" apply-on-change="true"
+             bind-value="true" show-buttons="true" integer-only="true" hide-text="true" skew="0"/>
+         </vertical>
+@@ -57,6 +57,6 @@
+   
+   <!--Reset button-->
+   <vertical pref-width="46">
+-    <button text="Reset position" on-click="reset-position" pref-width="46" skew="0"/>
++    <button text="重置位置" on-click="reset-position" pref-width="46" skew="0"/>
+   </vertical>
+ </vertical>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.bsml b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.bsml
+index 602e732..d18efb5 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/Camera/PlayerViewParamsContentView.bsml
+@@ -14,7 +14,7 @@
+ 		<horizontal pref-height="12">
+ 			<better-image src="#bl-black-transparent-bg" type="Sliced" ppu="5" pref-height="12" pref-width="48">
+ 				<vertical pref-width="46">
+-					<text text="Smoothness" font-align="Center"/>
++					<text text="平滑度" font-align="Center"/>
+ 					<slider-setting value="movement-smoothness" min="1" max="10" increment="1" apply-on-change="true"
+ 						bind-value="true" show-buttons="true" integer-only="true" hide-text="true" skew="0"/>
+ 				</vertical>
+diff --git a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/OtherContentView.bsml b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/OtherContentView.bsml
+index 2449582..8795b8d 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/OtherContentView.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/OtherContentView.bsml
+@@ -8,9 +8,9 @@
+   </macro.as-host>
+ 
+   <vertical pref-width="46">
+-    <bool-setting id="watermark-toggle" text="Watermark" value="show-watermark"
++    <bool-setting id="watermark-toggle" text="水印" value="show-watermark"
+                   apply-on-change="true" bind-value="true" skew="0"/>
+-    <bool-setting text="Auto-Exit replay" value="exit-replay-automatically"
++    <bool-setting text="自动退出回放" value="exit-replay-automatically"
+                   apply-on-change="true" bind-value="true" skew="0"/>
+   </vertical>
+ </vertical>
+diff --git a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/TimelineContentView.bsml b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/TimelineContentView.bsml
+index 96cd02d..f786829 100644
+--- a/Source/9_Resources/BSML/Replayer/Components/Settings/Views/TimelineContentView.bsml
++++ b/Source/9_Resources/BSML/Replayer/Components/Settings/Views/TimelineContentView.bsml
+@@ -1,7 +1,7 @@
+ ﻿<horizontal pref-height="27">
+   <vertical child-expand-height="false" pref-width="46">
+-    <bool-setting text="Misses" value="show-misses" apply-on-change="true" bind-value="true" skew="0"/>
+-    <bool-setting text="Bombs" value="show-bombs" apply-on-change="true" bind-value="true" skew="0"/>
+-    <bool-setting text="Pauses" value="show-pauses" apply-on-change="true" bind-value="true" skew="0"/>
++    <bool-setting text="未命中" value="show-misses" apply-on-change="true" bind-value="true" skew="0"/>
++    <bool-setting text="炸弹" value="show-bombs" apply-on-change="true" bind-value="true" skew="0"/>
++    <bool-setting text="暂停" value="show-pauses" apply-on-change="true" bind-value="true" skew="0"/>
+   </vertical>
+ </horizontal>
+diff --git a/Source/9_Resources/BSML/Results/ReplayButton.bsml b/Source/9_Resources/BSML/Results/ReplayButton.bsml
+index 73c2386..bef7387 100644
+--- a/Source/9_Resources/BSML/Results/ReplayButton.bsml
++++ b/Source/9_Resources/BSML/Results/ReplayButton.bsml
+@@ -1,2 +1,2 @@
+ ﻿<icon-button id="replay-button" icon="#BL_ReplayIcon" preserve-aspect="true"
+-			 pref-height="10" pref-width="12" on-click="replay-button-clicked" hover-hint="Watch last replay"/>
+\ No newline at end of file
++			 pref-height="10" pref-width="12" on-click="replay-button-clicked" hover-hint="观看上一次回放"/>
+\ No newline at end of file
+diff --git a/Source/9_Resources/BSML/SettingsPanelUI.bsml b/Source/9_Resources/BSML/SettingsPanelUI.bsml
+index 7639ef5..4886b47 100644
+--- a/Source/9_Resources/BSML/SettingsPanelUI.bsml
++++ b/Source/9_Resources/BSML/SettingsPanelUI.bsml
+@@ -1,11 +1,11 @@
+ ﻿<horizontal pad-left="-30" pad-bottom="30" horizontal-fit="PreferredSize">
+     <vertical preferred-width="80" pad="2" vertical-fit="PreferredSize" bg="round-rect-panel">
+-        <toggle-setting text="Enabled" value="enabled"/>
+-        <toggle-setting text="Menu Button Enabled" value="menu-button-enabled"/>
+-        <toggle-setting text="Show Noticeboard" value="noticeboard-enabled"/>
+-        <dropdown-list-setting text="Language" value="language-choice"
++        <toggle-setting text="启用" value="enabled"/>
++        <toggle-setting text="启用菜单按钮" value="menu-button-enabled"/>
++        <toggle-setting text="显示公告栏" value="noticeboard-enabled"/>
++        <dropdown-list-setting text="语言" value="language-choice"
+                                choices="language-choices" on-change="language-on-change" formatter="language-formatter"/>
+-        <dropdown-list-setting text="Server" value="server-choice"
++        <dropdown-list-setting text="服务器" value="server-choice"
+                                choices="server-choices" on-change="server-on-change" formatter="server-formatter"/>
+     </vertical>
+ </horizontal>
+\ No newline at end of file
+diff --git a/Source/9_Resources/Localization.json b/Source/9_Resources/Localization.json
+index 7555bf9..af9ee82 100644
+--- a/Source/9_Resources/Localization.json
++++ b/Source/9_Resources/Localization.json
+@@ -210,7 +210,7 @@
+             "English": "Bad cuts",
+             "Japanese": "バッドカット",
+             "Russian": "Ошибки",
+-            "Chinese": "坏切割",
++            "Chinese": "失误切割",
+             "Korean": "배드 컷",
+             "French": "Mauvaise coupes",
+             "German": "Schlechte Schläge",
+@@ -414,7 +414,7 @@
+             "English": "Mod version is outdated",
+             "Japanese": "MODのバージョンが古いです",
+             "Russian": "Версия мода устарела",
+-            "Chinese": "有更新版 Mod",
++            "Chinese": "模组版本已过期",
+             "Korean": "새로운 모드 버전이 존재합니다",
+             "French": "Cette version du Mod n'est pas à jour",
+             "German": "Mod ist nicht aktuell",
+@@ -431,7 +431,7 @@
+             "English": "Mod version is up to date",
+             "Japanese": "MODバージョンは最新です",
+             "Russian": "Версия мода актуальная",
+-            "Chinese": "Mod 版本已是最新版",
++            "Chinese": "模组版本已是最新",
+             "Korean": "모드 버전이 최신 상태입니다",
+             "French": "Cette version du Mod est à jour",
+             "German": "Mod ist aktuell",
+@@ -448,7 +448,7 @@
+             "English": "Playlists",
+             "Japanese": "プレイリスト",
+             "Russian": "Плейлисты",
+-            "Chinese": "播放列表",
++            "Chinese": "歌单",
+             "Korean": "플레이리스트",
+             "French": "Playlists",
+             "German": "Playlists",
+@@ -584,7 +584,7 @@
+             "English": "Country",
+             "Japanese": "国",
+             "Russian": "Страна",
+-            "Chinese": "国家",
++            "Chinese": "国家/地区",
+             "Korean": "국가",
+             "French": "Pays",
+             "German": "Land",
+@@ -754,7 +754,7 @@
+             "English": "Scores Context",
+             "Japanese": "スコア条件",
+             "Russian": "Контекст",
+-            "Chinese": "分数详情",
++            "Chinese": "排行榜上下文",
+             "Korean": "스코어보드 설정",
+             "French": "Contexte des scores",
+             "German": "Score Kontext",
+@@ -822,7 +822,7 @@
+             "English": "Golf",
+             "Japanese": "ゴルフ",
+             "Russian": "Гольф",
+-            "Chinese": "Golf",
++            "Chinese": "高尔夫模式",
+             "Korean": "골프",
+             "French": "Golf",
+             "German": "Golf",
+@@ -958,7 +958,7 @@
+             "English": "Player Settings",
+             "Japanese": "プレイヤー設定",
+             "Russian": "Параметры просмотра",
+-            "Chinese": "玩家设置",
++            "Chinese": "回放设置",
+             "Korean": "플레이어 세팅",
+             "French": "Paramètres du lecteur",
+             "German": "Wiedergabe Einstellungen",
+@@ -1026,7 +1026,7 @@
+         "English": "Ignore Modifiers",
+         "Japanese": null,
+         "Russian": "Игнорировать модификаторы",
+-        "Chinese": null,
++        "Chinese": "忽略修改器",
+         "Korean": null,
+         "French": null,
+         "German": null,
+@@ -1094,7 +1094,7 @@
+             "English": "Contested",
+             "Japanese": null,
+             "Russian": "Оспаривается",
+-            "Chinese": null,
++            "Chinese": "争夺中",
+             "Korean": null,
+             "French": null,
+             "German": null,
+@@ -1111,7 +1111,7 @@
+             "English": "Uncaptured",
+             "Japanese": null,
+             "Russian": "Не захвачена",
+-            "Chinese": null,
++            "Chinese": "未占领",
+             "Korean": null,
+             "French": null,
+             "German": null,
+@@ -1128,7 +1128,7 @@
+             "English": "Several clans claim equal rights to capture this map! Set a score to break the tie",
+             "Japanese": null,
+             "Russian": "Несколько кланов оспаривают захват карты! Поставьте скор, чтобы разбить ничью",
+-            "Chinese": null,
++            "Chinese": "多个公会都声称对该谱面拥有相同的占领权！提交成绩来打破平局",
+             "Korean": null,
+             "French": null,
+             "German": null,
+@@ -1145,7 +1145,7 @@
+             "English": "Map is not captured! Set a score to capture it for your clan",
+             "Japanese": null,
+             "Russian": "Карта свободна! Поставьте скор, чтобы захватить её для своего клана",
+-            "Chinese": null,
++            "Chinese": "该谱面尚未被占领！提交成绩为你的公会占领它",
+             "Korean": null,
+             "French": null,
+             "German": null,
+@@ -1162,7 +1162,7 @@
+             "English": "Map is captured by \r\n<clan>\r\n They have the highest weighted PP on this leaderboard",
+             "Japanese": null,
+             "Russian": "Карта захвачена кланом \r\n<clan>\r\n Они имеют наибольший показатель PP",
+-            "Chinese": null,
++            "Chinese": "该谱面由 \\r\\n<clan>\\r\\n 占领，他们在这张排行榜上的加权 PP 最高",
+             "Korean": null,
+             "French": null,
+             "German": null,
+diff --git a/Source/Plugin.cs b/Source/Plugin.cs
+index 0d667b3..f40664b 100644
+--- a/Source/Plugin.cs
++++ b/Source/Plugin.cs
+@@ -19,7 +19,7 @@ namespace BeatLeader {
+         internal const string ResourcesPath = "BeatLeader._9_Resources";
+         internal const string PluginId = "BeatLeader";
+         internal const string HarmonyId = "BeatLeader";
+-        internal const string FancyName = "BeatLeader";
++        internal const string FancyName = "BeatLeader 排行榜";
+ 
+         internal static Version Version { get; private set; }
+ 
+diff --git a/Source/manifest.json b/Source/manifest.json
+index ccacac5..0043588 100644
+--- a/Source/manifest.json
++++ b/Source/manifest.json
+@@ -1,10 +1,10 @@
+ ﻿{
+   "$schema": "https://raw.githubusercontent.com/bsmg/BSIPA-MetadataFileSchema/master/Schema.json",
+   "id": "BeatLeader",
+-  "name": "BeatLeader",
+-  "author": "",
++  "name": "BeatLeader 排行榜",
++  "author": "BeatLeader（汉化：super-lsp）",
+   "version": "0.9.33",
+-  "description": "beatleader.com | In-game leaderboards for custom and OST maps | Score replays | Clans, events, playlists and much more",
++  "description": "为 BeatLeader 排行榜、回放查看器及谱面管理器提供完整简体中文界面与中文字体支持。",
+   "gameVersion": "1.40.2",
+   "dependsOn": {
+     "SongCore": "^3.15.2",
+@@ -25,4 +25,4 @@
+     "CustomNotes"
+   ],
+   "features": []
+-}
+\ No newline at end of file
++}

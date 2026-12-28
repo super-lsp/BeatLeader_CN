@@ -15,15 +15,15 @@ namespace BeatLeader.Components {
     internal class DownloadBeatmapPanel : ReeUIComponentV2 {
         #region Configuration
 
-        private const string HelpText = "<size=3>* Press 'Download Map' button again to proceed \n* Press on the song to open it in browser</size>";
-        private const string WaitText = "Wait a little...";
-        private const string FinishedText = "<size=3>The map is installed! \nPress 'Back' to continue</size>";
-        private const string FailedText = "<size=3>An error occured during installation! \nPress 'Back' to continue</size>";
-        private const string InvalidText = "<size=2.7>Oops.. Force request failed, the version does not exist! \nPress 'Back' to continue</size>";
-        private const string ForceText = "<size=3>It seems like the map has no valid version! \nAttempting to get the map from CDN...</size>";
+        private const string HelpText = "<size=3>* 再次点击“下载谱面”按钮继续 \n* 点击歌曲在浏览器中打开</size>";
+        private const string WaitText = "请稍候...";
+        private const string FinishedText = "<size=3>谱面已安装！\n点击“返回”继续</size>";
+        private const string FailedText = "<size=3>安装过程中发生错误！\n点击“返回”继续</size>";
+        private const string InvalidText = "<size=2.7>糟糕……强制请求失败，该版本不存在！\n点击“返回”继续</size>";
+        private const string ForceText = "<size=3>该谱面似乎没有可用版本！\n正在尝试从 CDN 获取谱面……</size>";
 
-        private const string FailedPanelText = "Sadly, Monke cannot find the map!";
-        private const string IdlingPanelText = "Monke has no work to do!";
+        private const string FailedPanelText = "很遗憾，猴子找不到这张谱面！";
+        private const string IdlingPanelText = "猴子现在无事可做！";
 
         #endregion
 
@@ -82,7 +82,7 @@ namespace BeatLeader.Components {
             }
         }
 
-        private string _backText = "Back";
+        private string _backText = "返回";
 
         #endregion
 
@@ -119,8 +119,8 @@ namespace BeatLeader.Components {
                     break;
                 case State.ReadyToDownload:
                     _mapPreviewImage.SetImage(_mapDetail!.versions![0].coverURL);
-                    _mapText.text = "By " + _mapDetail.metadata!.levelAuthorName;
-                    _mapBsrText.text = "BSR: " + _mapDetail.id;
+                    _mapText.text = "谱师：" + _mapDetail.metadata!.levelAuthorName;
+                    _mapBsrText.text = "BSR：" + _mapDetail.id;
                     _downloadInfoText.text = HelpText;
                     _downloadPanelObject.SetActive(true);
                     break;

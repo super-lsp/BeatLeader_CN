@@ -4,5 +4,5 @@
         <text id="top-text" font-size="4" italics="true" overflow="Ellipsis" align="Left"/>
         <text id="bottom-text" font-size="3" italics="true" overflow="Ellipsis" font-color="#888888"/>
     </vertical>
-    <button id="button" pref-height="8" pref-width="12" text="Details" on-click="OnButtonPressed" pad="0"/>
+    <button id="button" pref-height="8" pref-width="12" text="详情" on-click="OnButtonPressed" pad="0"/>
 </horizontal>

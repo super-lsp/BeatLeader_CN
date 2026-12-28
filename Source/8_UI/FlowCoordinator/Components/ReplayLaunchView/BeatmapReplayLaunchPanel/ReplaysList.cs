@@ -190,11 +190,11 @@ namespace BeatLeader.Components {
                     || ReplayHeader.ReplayInfo is not { } info) return;
                 ShowBeatmapName = false;
                 TopRightText = info.LevelEndType switch {
-                    Clear => "Completed",
-                    Quit or Restart => "Unfinished",
-                    Practice => "Practice",
-                    Fail => $"Failed at {FormatTime(Mathf.FloorToInt(ReplayHeader.ReplayInfo.FailTime))}",
-                    _ => "Unknown"
+                    Clear => "已完成",
+                    Quit or Restart => "未完成",
+                    Practice => "练习模式",
+                    Fail => $"失败于 {FormatTime(Mathf.FloorToInt(ReplayHeader.ReplayInfo.FailTime))}",
+                    _ => "未知"
                 };
                 BottomRightText = FormatUtils.GetDateTimeString(info.Timestamp);
                 reuseIdentifier = nameof(ReplayDataCell);
@@ -227,8 +227,8 @@ namespace BeatLeader.Components {
             private static readonly Color idlingColor = selectColor.ColorWithAlpha(0.3f);
 
             protected override void OnConstruct() {
-                const string UNKNOWN = "Unknown";
-                TopLeftText = "Corrupted file";
+                const string UNKNOWN = "未知";
+                TopLeftText = "文件已损坏";
                 BottomLeftText = Path.GetFileNameWithoutExtension(ReplayHeader!.FilePath);
                 TopRightText = UNKNOWN;
                 BottomRightText = UNKNOWN;

@@ -35,7 +35,7 @@ namespace BeatLeader.Components {
         }
 
         public void RefreshText() {
-            var text = $"<i><b><color=\"red\">REPLAY</color></b>   ";
+            var text = $"<i><b><color=\"red\">回放</color></b>   ";
             var level = _launchData.BeatmapLevel;
             text += $"{level.songName} - {level.songAuthorName}   ";
             if (_launchData.IsBattleRoyale) {
@@ -44,7 +44,7 @@ namespace BeatLeader.Components {
             } else {
                 var player = _launchData.MainReplay.ReplayData.Player;
                 CanBeDisabled = player != null && ProfileManager.IsCurrentPlayer(player.id);
-                text += $"Player:  {player?.name ?? "Unknown"}";
+                text += $"玩家：{player?.name ?? "未知"}";
             }
             text += "</i>";
             _text.text = text;

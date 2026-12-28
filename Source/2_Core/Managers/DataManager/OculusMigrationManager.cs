@@ -75,7 +75,7 @@ namespace BeatLeader.DataManager {
 
             var authToken = ticketTask.Result;
             if (authToken == null) {
-                LeaderboardEvents.ShowStatusMessage("User authentication failed!", LeaderboardEvents.StatusMessageType.Bad);
+                LeaderboardEvents.ShowStatusMessage("用户认证失败！", LeaderboardEvents.StatusMessageType.Bad);
                 yield break; // auth failed
             }
 

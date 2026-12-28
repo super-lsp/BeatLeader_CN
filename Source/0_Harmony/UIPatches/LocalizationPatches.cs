@@ -15,11 +15,29 @@ namespace BeatLeader {
     [HarmonyPatch(typeof(TMP_Text), "PopulateTextBackingArray", typeof(string))]
     public static class PreProcessTextPatch {
         [UsedImplicitly]
-        private static void Prefix(ref string sourceText) {
+        private static void Prefix(TMP_Text __instance, ref string sourceText) {
             if (sourceText == null) return;
             while (true) {
                 if (!ProcessLocalizationTag(ref sourceText)) break;
             }
+            ApplyChineseFontFallback(__instance, ref sourceText);
+        }
+
+        private static void ApplyChineseFontFallback(TMP_Text textComponent, ref string sourceText) {
+            if (textComponent == null || !textComponent.richText || string.IsNullOrEmpty(sourceText)) return;
+            var fontAsset = BLLocalization.GetLanguageFont();
+            if (fontAsset == null || !ContainsCjk(sourceText)) return;
+            var openTag = $"<font={fontAsset.name}>";
+            if (sourceText.StartsWith(openTag, System.StringComparison.Ordinal)) return;
+            sourceText = $"{openTag}{sourceText}</font>";
+        }
+
+        private static bool ContainsCjk(string text) {
+            for (var i = 0; i < text.Length; i++) {
+                var c = text[i];
+                if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x3000 && c <= 0x303F) || (c >= 0xFF00 && c <= 0xFFEF)) return true;
+            }
+            return false;
         }
 
         private static bool ProcessLocalizationTag(ref string sourceText) {

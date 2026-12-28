@@ -24,7 +24,7 @@ namespace BeatLeader.Components {
 
         private const string GoodNewsColor = "#88FF88";
         private const string BadNewsColor = "#FF8888";
-        private const string DefaultErrorMessage = "An unexpected error occured";
+        private const string DefaultErrorMessage = "发生意外错误";
 
         private void OnScoresRequestStateChanged(API.RequestState state, ScoresTableContent result, string failReason) {
             switch (state) {
@@ -52,8 +52,8 @@ namespace BeatLeader.Components {
         private void ShowEmpty() {
             SetText(
                 GoodNewsColor,
-                "No scores yet",
-                "Be the first!"
+                "暂无成绩",
+                "快来抢占首杀！"
             );
             FadeIn();
         }
@@ -61,7 +61,7 @@ namespace BeatLeader.Components {
         private void ShowError(string reason) {
             SetText(
                 BadNewsColor,
-                "Oops!",
+                "哎呀！",
                 reason.IsEmpty() ? DefaultErrorMessage : reason.Truncate(50, true)
             );
             FadeIn();

@@ -84,7 +84,7 @@ namespace BeatLeader.API {
         private static IEnumerator DoLogin(Action onSuccess, Action<string> onFail) {
             if (!TryGetPlatformProvider(Platform, out var provider)) {
                 Plugin.Log.Debug("Login failed! Unknown platform");
-                onFail("Unknown platform");
+                onFail("未知平台");
                 yield break;
             }
             
@@ -94,7 +94,7 @@ namespace BeatLeader.API {
             var authToken = ticketTask.Result;
             if (authToken == null) {
                 Plugin.Log.Debug("Login failed! No auth token");
-                onFail("No auth token");
+                onFail("无法获取认证令牌");
                 yield break;
             }
 
@@ -115,11 +115,11 @@ namespace BeatLeader.API {
                     break;
                 case BLConstants.MaintenanceStatus:
                     Plugin.Log.Debug("Login failed! Maintenance");
-                    onFail("Maintenance");
+                    onFail("服务器维护中");
                     break;
                 default:
                     Plugin.Log.Debug($"Login failed! status: {request.responseCode} error: {request.error}");
-                    onFail($"NetworkError: {request.responseCode}");
+                    onFail($"网络错误：{request.responseCode}");
                     break;
             }
         }

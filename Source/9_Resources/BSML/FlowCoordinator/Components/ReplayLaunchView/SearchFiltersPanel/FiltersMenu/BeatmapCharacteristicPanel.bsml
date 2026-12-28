@@ -1,5 +1,5 @@
 ﻿<horizontal id="container" pref-height="6">
   <horizontal id="text-container" ignore-layout="true">
-    <text text="No Characteristics" font-color="grey" font-align="Center"/>
+    <text text="暂无谱面特征" font-color="grey" font-align="Center"/>
   </horizontal>
 </horizontal>

@@ -30,7 +30,7 @@ namespace BeatLeader {
         public override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
             if (!firstActivation) return;
             showBackButton = true;
-            SetTitle(Plugin.PluginId);
+            SetTitle(Plugin.FancyName);
             ProvideInitialViewControllers(_replayLaunchViewController);
         }
 

@@ -55,7 +55,7 @@ namespace BeatLeader.Components {
             _horizontalSeparator.SeparatorHeight = InputUtils.IsInFPFC ? 10 : 17;
             _otherContentView = InstantiateOnSceneRoot<OtherContentView>();
             _otherContentView.ManualInit(null!);
-            _otherMenuButton.Setup(this, _otherContentView, "Other");
+            _otherMenuButton.Setup(this, _otherContentView, "其他");
             SetupCameraView();
         }
 
@@ -66,8 +66,8 @@ namespace BeatLeader.Components {
         }
 
         private void UpdateCameraButton(bool useExternalCamera) {
-            _cameraMenuButton.Setup(this, _cameraContentView, "Camera"
-                + (useExternalCamera ? " <color=\"red\">(External detected)" : ""));
+            _cameraMenuButton.Setup(this, _cameraContentView, "镜头"
+                + (useExternalCamera ? " <color=\"red\">(检测到外部镜头)" : ""));
             _cameraMenuButton.Interactable = !useExternalCamera;
         }
     }

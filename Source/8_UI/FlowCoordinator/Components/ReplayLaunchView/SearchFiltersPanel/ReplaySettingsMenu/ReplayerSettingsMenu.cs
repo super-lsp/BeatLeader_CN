@@ -187,9 +187,9 @@ namespace BeatLeader.Components {
             Finish
         }
 
-        private const string FirstConfirmationMessage = "Do you really want to delete all local replays?";
-        private const string SecondConfirmationMessage = "ALL OF YOUR DATA WILL BE ERASED! Do you REALLY want to proceed?";
-        private const string FinishMessage = "Successfully deleted {0} replays";
+        private const string FirstConfirmationMessage = "确定要删除所有本地回放吗？";
+        private const string SecondConfirmationMessage = "你的所有数据都会被清除！确定要继续吗？";
+        private const string FinishMessage = "已成功删除 {0} 个回放";
 
         private ModalState _modalState;
         private int _deletedReplaysCount;

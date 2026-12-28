@@ -49,7 +49,7 @@ namespace BeatLeader.Components {
         protected override void OnInitialize() {
             _modal.blockerClickedEvent += HandleModalClosed;
             _modal.SetField("_animateParentCanvas", false);
-            _searchPanel.Placeholder = "Search Player";
+            _searchPanel.Placeholder = "搜索玩家";
         }
 
         protected override void OnInstantiate() {
@@ -95,9 +95,9 @@ namespace BeatLeader.Components {
         private void HandleFiltersChanged(FiltersMenu.FiltersData filters) {
             _filtersData = filters;
             _filterPanel.SetFilters(new[] {
-                filters.overrideBeatmap ? "Beatmap Filter" : null,
-                filters.beatmapCharacteristic is not null ? "Characteristic Filter" : null,
-                filters.beatmapDifficulty is not null ? "Difficulty Filter" : null
+                filters.overrideBeatmap ? "谱面筛选" : null,
+                filters.beatmapCharacteristic is not null ? "谱面特征筛选" : null,
+                filters.beatmapDifficulty is not null ? "难度筛选" : null
             }.OfType<string>().ToArray());
             RefreshSearchData();
         }

@@ -67,8 +67,8 @@ namespace BeatLeader.Components {
 
             _bodyMenuButton = Instantiate<NavigationButton>(transform);
             _timelineMenuButton = Instantiate<NavigationButton>(transform);
-            _bodyMenuButton.Setup(this, _bodyContentView, "Body");
-            _timelineMenuButton.Setup(this, _timelineContentView, "Timeline");
+            _bodyMenuButton.Setup(this, _bodyContentView, "身体");
+            _timelineMenuButton.Setup(this, _timelineContentView, "时间轴");
         }
 
         #endregion

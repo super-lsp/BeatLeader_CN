@@ -76,8 +76,8 @@ namespace BeatLeader.Components {
 
         #region ModVersion
 
-        private const string OutdatedModVersionText = "<color=#FF8888><bll>ls-mod-is-outdated</bll>!";
-        private const string UpdatedModVersionText = "<color=#88FF88><bll>ls-mod-is-up-to-date</bll>!";
+        private const string OutdatedModVersionText = "<color=#FF8888><bll>ls-mod-is-outdated</bll></color>";
+        private const string UpdatedModVersionText = "<color=#88FF88><bll>ls-mod-is-up-to-date</bll></color>";
 
         private string _versionInfoText = "";
 

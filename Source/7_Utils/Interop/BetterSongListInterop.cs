@@ -22,14 +22,14 @@ namespace BeatLeader.Interop {
         private static void Init() {
             var helper = new BslHelper(bslAssembly);
 
-            helper.AddSort("BL Stars", StarsSortGetter, StarsSortLegend);
-            helper.AddSort("BL Tech Rating", TechSortGetter, TechSortLegend);
-            helper.AddSort("BL Acc Rating", AccSortGetter, AccSortLegend);
-            helper.AddSort("BL Pass Rating", PassSortGetter, PassSortLegend);
+            helper.AddSort("BLStars", "BL 星数", StarsSortGetter, StarsSortLegend);
+            helper.AddSort("BLTechRating", "BL 技术分", TechSortGetter, TechSortLegend);
+            helper.AddSort("BLAccRating", "BL 准确度分", AccSortGetter, AccSortLegend);
+            helper.AddSort("BLPassRating", "BL 通过分", PassSortGetter, PassSortLegend);
 
-            helper.AddFilter("BL Nominated", NominatedFilterGetter);
-            helper.AddFilter("BL Qualified", QualifiedFilterGetter);
-            helper.AddFilter("BL Ranked", RankedFilterGetter);
+            helper.AddFilter("BLNominated", "BL 提名", NominatedFilterGetter);
+            helper.AddFilter("BLQualified", "BL 合格", QualifiedFilterGetter);
+            helper.AddFilter("BLRanked", "BL 已排位", RankedFilterGetter);
         }
 
         #endregion
@@ -86,9 +86,9 @@ namespace BeatLeader.Interop {
                 _registerFilterMethodInfo = tmp;
             }
 
-            public void AddSort(string displayName, Func<BeatmapLevel, float?> getter, Func<BeatmapLevel[], IEnumerable<KeyValuePair<string, int>>> legendBuilder) {
+            public void AddSort(string typeName, string displayName, Func<BeatmapLevel, float?> getter, Func<BeatmapLevel[], IEnumerable<KeyValuePair<string, int>>> legendBuilder) {
                 var type = _moduleBuilder.CreateSorterType(
-                    $"{displayName.Replace(' ', '_')}Sort",
+                    $"{typeName}Sort",
                     _sorterPrimitiveInterface, _sorterWithLegendInterface, _transformerPluginInterface,
                     displayName, getter.Method, legendBuilder.Method
                 );
@@ -96,9 +96,9 @@ namespace BeatLeader.Interop {
                 _registerSorterMethodInfo.Invoke(null, new[] { instance });
             }
 
-            public void AddFilter(string displayName, Func<BeatmapLevel, bool> getter) {
+            public void AddFilter(string typeName, string displayName, Func<BeatmapLevel, bool> getter) {
                 var type = _moduleBuilder.CreateFilterType(
-                    $"{displayName.Replace(' ', '_')}Filter",
+                    $"{typeName}Filter",
                     _filterInterface, _transformerPluginInterface,
                     displayName, getter.Method
                 );

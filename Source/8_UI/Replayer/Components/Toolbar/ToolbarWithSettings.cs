@@ -9,7 +9,7 @@ namespace BeatLeader.Components {
         [UIValue("toolbar")] 
         private Toolbar _toolbar = null!;
 
-        public override string Name { get; } = "Toolbar";
+        public override string Name { get; } = "工具栏";
 
         public override LayoutMap LayoutMap { get; } = new() {
             layer = 1,

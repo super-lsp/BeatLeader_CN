@@ -15,8 +15,8 @@ namespace BeatLeader.Models {
         public static ScoresContext General = new ScoresContext {
             Id = 0,
             Icon = BundleLoader.GeneralContextIcon,
-            Name = "General",
-            Description = "General",
+            Name = "通用",
+            Description = "通用排行榜",
             Key = "modifiers"
         };
         public static List<ScoresContext> AllContexts = new List<ScoresContext> { General };

@@ -29,6 +29,6 @@
               vertical-fit="PreferredSize">
       <loading-indicator/>
     </vertical>
-    <button text="Cancel" on-click="cancel-loading"/>
+    <button text="取消" on-click="cancel-loading"/>
   </vertical>
 </horizontal>

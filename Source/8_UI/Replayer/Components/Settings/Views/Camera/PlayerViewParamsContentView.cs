@@ -39,8 +39,8 @@ namespace BeatLeader.Components {
 
             _posVectorControls.ManualInit(null!);
             _rotVectorControls.ManualInit(null!);
-            _posNavigationButton.Setup(this, _posVectorControls, "Position Offset");
-            _rotNavigationButton.Setup(this, _rotVectorControls, "Rotation Offset");
+            _posNavigationButton.Setup(this, _posVectorControls, "位置偏移");
+            _rotNavigationButton.Setup(this, _rotVectorControls, "旋转偏移");
 
             SetupPositionOffsetMenu();
             SetupRotationOffsetMenu();

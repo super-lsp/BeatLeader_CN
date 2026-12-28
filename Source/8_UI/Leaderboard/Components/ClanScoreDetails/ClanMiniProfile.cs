@@ -68,7 +68,7 @@ namespace BeatLeader.Components {
             _rankTextBuilder.Clear();
             _rankTextBuilder.Append(FormatUtils.FormatRank(_clan.rank, true));
             _rankTextBuilder.Append($"<space=1.0em>{_clan.rankedPoolPercentCaptured * 100:F1}<size=70%><color=#888888>%</size></color>");
-            _rankTextBuilder.Append($"<space=0.6em>{_clan.captureLeaderboardsCount}<size=70%><color=#888888> maps</size></color>");
+            _rankTextBuilder.Append($"<space=0.6em>{_clan.captureLeaderboardsCount}<size=70%><color=#888888> 张谱面</size></color>");
 
             _name.text = _clan.name;
             _rankText.text = _rankTextBuilder.ToString();

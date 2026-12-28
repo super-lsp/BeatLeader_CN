@@ -94,7 +94,7 @@ namespace BeatLeader.Components {
 
         private void OnDownloadProgressChanged(float uploadProgress, float downloadProgress, float overallProgress) {
             if (_blockIncomingEvents) return;
-            _downloadText.text = $"<alpha=#66>Downloading: {downloadProgress * 100:F0}%";
+            _downloadText.text = $"<alpha=#66>正在下载：{downloadProgress * 100:F0}%";
         }
 
         private void OnDownloadRequestStateChanged(API.RequestState state, Replay result, string failReason) {
@@ -104,7 +104,7 @@ namespace BeatLeader.Components {
             RefreshDownloadState(_isDownloading);
             switch (state) {
                 case API.RequestState.Finished:
-                    _downloadText.text = "<alpha=#66>Finished!";
+                    _downloadText.text = "<alpha=#66>已完成！";
                     if (PluginConfig.EnableReplayCaching) ReplayerCache.TryWriteReplay(_score!.id, result);
                     SetPlayButtonInteractable(false);
                     StartReplay(result);
@@ -125,7 +125,7 @@ namespace BeatLeader.Components {
                 return;
             }
             if (_score is null) {
-                _downloadText.text = FormatFailString("Score is unavailable!");
+                _downloadText.text = FormatFailString("成绩不可用！");
                 return;
             }
             if (ReplayerCache.TryReadReplay(_score.id, out var storedReplay)) {
@@ -144,7 +144,7 @@ namespace BeatLeader.Components {
         #region Format
 
         private static string FormatFailString(string failReason) {
-            return $"<color=red>Fail: {failReason}</color>";
+            return $"<color=red>失败：{failReason}</color>";
         }
 
         #endregion

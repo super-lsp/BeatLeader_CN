@@ -37,9 +37,9 @@ namespace BeatLeader.Components {
         private const string StarSymbol = "<size=70%>★</size>";
 
         public void SetValues(float techRating, float accRating, float passRating) {
-            _textComponentA.text = FormatLabel("Tech", techRating);
-            _textComponentB.text = FormatLabel("Acc", accRating);
-            _textComponentC.text = FormatLabel("Pass", passRating);
+            _textComponentA.text = FormatLabel("技术", techRating);
+            _textComponentB.text = FormatLabel("准确", accRating);
+            _textComponentC.text = FormatLabel("通过", passRating);
 
             _normalizedValues.x = Mathf.Clamp01(techRating / MaxRating);
             _normalizedValues.y = Mathf.Clamp01(accRating / MaxRating);

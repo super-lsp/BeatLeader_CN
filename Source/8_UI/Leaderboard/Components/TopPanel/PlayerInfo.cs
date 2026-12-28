@@ -49,7 +49,7 @@ namespace BeatLeader.Components {
         private void OnProfileRequestStateChanged(API.RequestState state, User result, string failReason) {
             switch (state) {
                 case API.RequestState.Uninitialized:
-                    OnProfileRequestFailed("Error");
+                    OnProfileRequestFailed("错误");
                     break;
                 case API.RequestState.Failed:
                     OnProfileRequestFailed(failReason);
@@ -71,7 +71,7 @@ namespace BeatLeader.Components {
         }
 
         private void OnProfileRequestStarted() {
-            NameText = "Loading...";
+            NameText = "加载中...";
             StatsActive = false;
         }
 

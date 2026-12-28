@@ -41,7 +41,7 @@ namespace BeatLeader.UI.MainMenu {
                 case API.RequestState.Failed:
                     _loadingIndicator.SetActive(false);
                     _emptyText.gameObject.SetActive(true);
-                    _emptyText.text = "<color=#ff8888>Failed to load";
+                    _emptyText.text = "<color=#ff8888>加载失败";
                     DisposeList();
                     break;
                 case API.RequestState.Finished: {
@@ -52,7 +52,7 @@ namespace BeatLeader.UI.MainMenu {
                         PresentList(result.data);
                     } else {
                         _emptyText.gameObject.SetActive(true);
-                        _emptyText.text = "There is no news";
+                        _emptyText.text = "暂无新闻";
                         DisposeList();
                     }
 

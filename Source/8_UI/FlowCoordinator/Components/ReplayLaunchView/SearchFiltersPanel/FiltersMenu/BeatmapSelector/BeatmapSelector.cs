@@ -205,7 +205,7 @@ namespace BeatLeader.Components {
         [UIAction("select-tab"), UsedImplicitly]
         private void HandleTabSelected(SegmentedControl segmentedControl, int idx) {
             var tabName = segmentedControl.cells[idx].GetComponentInChildren<TMP_Text>().text;
-            _currentTabOpened = tabName is "current";
+            _currentTabOpened = tabName is "当前";
             RefreshBeatmapPreview();
         }
 

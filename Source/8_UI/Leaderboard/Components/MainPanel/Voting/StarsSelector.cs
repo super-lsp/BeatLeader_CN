@@ -29,7 +29,7 @@ namespace BeatLeader.Components {
 
         [UIAction("slider-formatter"), UsedImplicitly]
         private string SliderFormatter(float value) {
-            return value > 0 ? $"{value:F1}*" : "skip";
+            return value > 0 ? $"{value:F1}*" : "跳过";
         }
 
         #endregion

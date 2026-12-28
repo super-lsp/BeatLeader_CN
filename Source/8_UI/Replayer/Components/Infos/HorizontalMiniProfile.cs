@@ -118,7 +118,7 @@ namespace BeatLeader.Components {
     internal class EditableHorizontalMiniProfile : EditableElement {
         #region Editable
 
-        public override string Name { get; } = "Mini Profile";
+        public override string Name { get; } = "迷你资料";
 
         public override LayoutMap LayoutMap { get; } = new() {
             layer = 2,

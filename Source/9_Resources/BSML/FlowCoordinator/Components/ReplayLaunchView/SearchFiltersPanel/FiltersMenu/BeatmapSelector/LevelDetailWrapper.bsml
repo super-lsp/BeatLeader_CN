@@ -3,6 +3,6 @@
           child-expand-height="false"
           child-control-height="false"
           child-align="MiddleCenter">
-    <primary-button text="Select" on-click="on-click" 
+    <primary-button text="选择" on-click="on-click" 
                     pref-height="10" pref-width="24"/>
 </vertical>

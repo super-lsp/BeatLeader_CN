@@ -62,7 +62,17 @@ namespace BeatLeader.Components {
                 modifiersApplied = true;
             }
 
-            var text = _rankedStatus.ToString();
+            var text = _rankedStatus switch {
+                RankedStatus.Unranked => "未排位",
+                RankedStatus.Nominated => "提名中",
+                RankedStatus.Qualified => "已合格",
+                RankedStatus.Ranked => "已排位",
+                RankedStatus.Unrankable => "不可排位",
+                RankedStatus.Outdated => "已过期",
+                RankedStatus.Event => "活动",
+                RankedStatus.OST => "原声集",
+                _ => "未知"
+            };
             var modifiersIndicator = modifiersApplied ? "<color=green>[M]</color>" : string.Empty;
             if (_diffInfo.stars > 0) text += $": {FormatUtils.FormatStars(stars)} {modifiersIndicator}";
             _statusText.text = text;

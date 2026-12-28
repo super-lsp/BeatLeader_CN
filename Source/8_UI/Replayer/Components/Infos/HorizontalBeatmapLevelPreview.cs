@@ -35,7 +35,7 @@ namespace BeatLeader.Components {
 
         #region Editable
 
-        public override string Name { get; } = "Beatmap Preview";
+        public override string Name { get; } = "谱面预览";
 
         public override LayoutMap LayoutMap { get; } = new() {
             layer = 3,

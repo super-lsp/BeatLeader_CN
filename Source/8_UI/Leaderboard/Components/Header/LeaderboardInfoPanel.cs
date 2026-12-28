@@ -145,28 +145,28 @@ namespace BeatLeader.Components {
             switch (qualificationInfo.criteriaMet) {
                 case 1:
                     _criteriaCheckbox.SetState(QualificationCheckbox.State.Checked);
-                    _criteriaCheckbox.HoverHint = $"Criteria passed{criteriaPostfix}";
+                    _criteriaCheckbox.HoverHint = $"条件已通过{criteriaPostfix}";
                     break;
                 case 2:
                     _criteriaCheckbox.SetState(QualificationCheckbox.State.Failed);
-                    _criteriaCheckbox.HoverHint = $"Criteria failed{criteriaPostfix}";
+                    _criteriaCheckbox.HoverHint = $"条件未通过{criteriaPostfix}";
                     break;
                 case 3:
                     _criteriaCheckbox.SetState(QualificationCheckbox.State.OnHold);
-                    _criteriaCheckbox.HoverHint = $"Criteria on hold{criteriaPostfix}";
+                    _criteriaCheckbox.HoverHint = $"条件暂缓{criteriaPostfix}";
                     break;
                 default:
                     _criteriaCheckbox.SetState(QualificationCheckbox.State.Neutral);
-                    _criteriaCheckbox.HoverHint = $"Awaiting criteria check{criteriaPostfix}";
+                    _criteriaCheckbox.HoverHint = $"等待条件审核{criteriaPostfix}";
                     break;
             }
 
             if (qualificationInfo.approved) {
                 _approvalCheckbox.SetState(QualificationCheckbox.State.Checked);
-                _approvalCheckbox.HoverHint = "Qualified!";
+                _approvalCheckbox.HoverHint = "已通过审核！";
             } else {
                 _approvalCheckbox.SetState(QualificationCheckbox.State.Neutral);
-                _approvalCheckbox.HoverHint = "Awaiting RT approval";
+                _approvalCheckbox.HoverHint = "等待 RT 审核";
             }
         }
 

@@ -1,11 +1,11 @@
 ﻿<horizontal pad-left="-30" pad-bottom="30" horizontal-fit="PreferredSize">
     <vertical preferred-width="80" pad="2" vertical-fit="PreferredSize" bg="round-rect-panel">
-        <toggle-setting text="Enabled" value="enabled"/>
-        <toggle-setting text="Menu Button Enabled" value="menu-button-enabled"/>
-        <toggle-setting text="Show Noticeboard" value="noticeboard-enabled"/>
-        <dropdown-list-setting text="Language" value="language-choice"
+        <toggle-setting text="启用" value="enabled"/>
+        <toggle-setting text="启用菜单按钮" value="menu-button-enabled"/>
+        <toggle-setting text="显示公告栏" value="noticeboard-enabled"/>
+        <dropdown-list-setting text="语言" value="language-choice"
                                choices="language-choices" on-change="language-on-change" formatter="language-formatter"/>
-        <dropdown-list-setting text="Server" value="server-choice"
+        <dropdown-list-setting text="服务器" value="server-choice"
                                choices="server-choices" on-change="server-on-change" formatter="server-formatter"/>
     </vertical>
 </horizontal>

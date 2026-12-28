@@ -22,7 +22,7 @@ namespace BeatLeader.UI.MainMenu {
 
         protected override void OnInitialize() {
             base.OnInitialize();
-            header.Setup("BeatLeader Events");
+            header.Setup("BeatLeader 活动");
         }
 
         protected override void OnRootStateChange(bool active) {
@@ -51,7 +51,7 @@ namespace BeatLeader.UI.MainMenu {
                 case API.RequestState.Failed:
                     _loadingIndicator.SetActive(false);
                     _emptyText.gameObject.SetActive(true);
-                    _emptyText.text = "<color=#ff8888>Failed to load";
+                    _emptyText.text = "<color=#ff8888>加载失败";
                     DisposeList();
                     break;
                 case API.RequestState.Finished: {
@@ -62,7 +62,7 @@ namespace BeatLeader.UI.MainMenu {
                         PresentList(result.data);
                     } else {
                         _emptyText.gameObject.SetActive(true);
-                        _emptyText.text = "There is no events";
+                        _emptyText.text = "暂无活动";
                         DisposeList();
                     }
 
@@ -92,15 +92,15 @@ namespace BeatLeader.UI.MainMenu {
 
         private string FormatRemainingTime(TimeSpan span) {
             if (span.TotalDays >= 1) {
-                return $"Ongoing! {(int)span.TotalDays} day{((int)span.TotalDays > 1 ? "s" : "")} left";
+                return $"进行中！剩余 {(int)span.TotalDays} 天";
             }
             if (span.TotalHours >= 1) {
-                return $"Ongoing! {(int)span.TotalHours} hour{((int)span.TotalHours > 1 ? "s" : "")} left";
+                return $"进行中！剩余 {(int)span.TotalHours} 小时";
             }
             if (span.TotalMinutes >= 1) {
-                return $"Ongoing! {(int)span.TotalMinutes} minute{((int)span.TotalMinutes > 1 ? "s" : "")} left";
+                return $"进行中！剩余 {(int)span.TotalMinutes} 分钟";
             }
-            return $"Ongoing! {(int)span.TotalSeconds} second{((int)span.TotalSeconds > 1 ? "s" : "")} left";
+            return $"进行中！剩余 {(int)span.TotalSeconds} 秒";
         }
 
         private string ScheduleBottomText(FeaturedPreviewPanel panel, PlatformEvent item) {
@@ -115,7 +115,7 @@ namespace BeatLeader.UI.MainMenu {
                 
             } else {
                 var date = FormatUtils.GetRelativeTimeString(timeSpan, false);
-                bottomText = $"<color=#884444>Ended {date}";
+                bottomText = $"<color=#884444>已结束 {date}";
             }
 
             TimeSpan updateDelay;
@@ -141,7 +141,7 @@ namespace BeatLeader.UI.MainMenu {
         private void SetupFeaturePreview(FeaturedPreviewPanel panel, PlatformEvent item) {
             
             string bottomText = ScheduleBottomText(panel, item);
-            panel.Setup(item.image, item.name, bottomText, "Details", ButtonAction, ButtonAction);
+            panel.Setup(item.image, item.name, bottomText, "详情", ButtonAction, ButtonAction);
             return;
 
             void ButtonAction() {
